@@ -3,3 +3,6 @@ etl/node_modules/
 etl/daemon/
 node_modules/
 *.log
+
+# Documentação interna — fica só local por enquanto (decisão do usuário, repo é público)
+PROJETO-CONTEXTO.md
