@@ -282,6 +282,7 @@
         <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Tipo</label><select id="despMMFiltroTipo" multiple size="4" style="min-width:140px;"></select></div>
         <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Empresa</label><select id="despMMFiltroEmpresa" multiple size="4" style="min-width:180px;"></select></div>
         <button type="button" id="btnDespMMLimparFiltros" class="pill-btn">Limpar filtros</button>
+        <button type="button" id="btnDespMMExportar" class="pill-btn">⬇ Exportar para Excel</button>
       </div>
       <p class="muted" style="margin-top:4px;font-size:12px;">Segure Ctrl (ou Cmd no Mac) pra selecionar mais de um valor em cada filtro. Nenhum selecionado = sem filtro naquela dimensão.</p>
       <div class="table-scroll" id="despMMWrap" style="margin-top:14px;"></div>
@@ -1274,6 +1275,71 @@ function renderDespMM(){
   if(despMMView==='todos') renderDespMMPivot(); else renderDespMMDual();
 }
 
+function despMMCsvEscape(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
+function despMMCsvNum(n){ return n==null ? '' : n.toFixed(2).replace('.',','); }
+
+function exportDespMMCSV(){
+  const lines = [];
+  if(despMMView==='todos'){
+    const months = despMMMonthKeys();
+    const rows = [...computeDespMMPivotRows(months)];
+    const key = despMMPivotSortState.key;
+    rows.sort((a,b)=>{
+      let va=a[key], vb=b[key];
+      if(typeof va==='string'){ va=va.toLowerCase(); vb=(vb||'').toLowerCase(); }
+      if(va==null && vb==null) return 0;
+      if(va==null) return 1;
+      if(vb==null) return -1;
+      if(va<vb) return despMMPivotSortState.dir==='asc'?-1:1;
+      if(va>vb) return despMMPivotSortState.dir==='asc'?1:-1;
+      return 0;
+    });
+    const header = ['Departamento','Categoria','Descrição','Tipo','Empresa', ...months.map(mk=>monthLabel(mk)), 'Total'];
+    lines.push(header.map(despMMCsvEscape).join(';'));
+    rows.forEach(r=>{
+      const vals = [r.departamento, r.categoria, r.descricao, r.tipo, r.empresa,
+        ...months.map(mk=>despMMCsvNum(r[mk])), despMMCsvNum(r.total)];
+      lines.push(vals.map(despMMCsvEscape).join(';'));
+    });
+  } else {
+    const prevKey = document.getElementById('despMMPrevSelect').value;
+    const curKey = document.getElementById('despMMCurSelect').value;
+    const rows = [...computeDespMMRows(prevKey, curKey)];
+    const col = despMMColumns.find(c=>c.key===despMMSortState.key);
+    rows.sort((a,b)=>{
+      let va = col?.sortValue ? col.sortValue(a) : a[despMMSortState.key];
+      let vb = col?.sortValue ? col.sortValue(b) : b[despMMSortState.key];
+      if(typeof va==='string'){ va=va.toLowerCase(); vb=(vb||'').toLowerCase(); }
+      if(va==null && vb==null) return 0;
+      if(va==null) return 1;
+      if(vb==null) return -1;
+      if(va<vb) return despMMSortState.dir==='asc'?-1:1;
+      if(va>vb) return despMMSortState.dir==='asc'?1:-1;
+      return 0;
+    });
+    const header = ['Departamento','Categoria','Descrição','Tipo','Empresa',
+      'Mês Anterior'+(prevKey?' - '+monthLabel(prevKey):''),
+      'Mês Atual'+(curKey?' - '+monthLabel(curKey):''), 'Variação'];
+    lines.push(header.map(despMMCsvEscape).join(';'));
+    rows.forEach(r=>{
+      let variacao = '';
+      if(r.status==='novo') variacao = 'Novo';
+      else if(r.status==='naoRepetiu') variacao = 'Não repetiu';
+      else if(r.varPct!=null) variacao = (r.varPct>=0?'+':'')+r.varPct.toFixed(1).replace('.',',')+'%';
+      lines.push([r.departamento, r.categoria, r.descricao, r.tipo, r.empresa,
+        despMMCsvNum(r.valorAnterior), despMMCsvNum(r.valorAtual), variacao].map(despMMCsvEscape).join(';'));
+    });
+  }
+  const csv = '﻿' + lines.join('\r\n'); // BOM pro Excel reconhecer acentuação
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'despesas-mes-a-mes-'+(despMMView==='todos' ? 'todos-os-meses' : 'dual')+'.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 /* ===================== PÁGINA 4 — Dízimo/Oferta ===================== */
 function renderDoadoresMonthSelect(){ fillMonthSelect('doadoresMonthSelect', k=>state[k].doadores); }
 
@@ -1984,6 +2050,7 @@ document.querySelectorAll('#despMMViewToggle .rank-btn').forEach(btn=>{
 ['despMMFiltroDepartamento','despMMFiltroCategoria','despMMFiltroTipo','despMMFiltroEmpresa'].forEach(id=>{
   document.getElementById(id).addEventListener('change', renderDespMM);
 });
+document.getElementById('btnDespMMExportar').addEventListener('click', exportDespMMCSV);
 document.getElementById('btnDespMMLimparFiltros').addEventListener('click', ()=>{
   ['despMMFiltroDepartamento','despMMFiltroCategoria','despMMFiltroTipo','despMMFiltroEmpresa'].forEach(id=>{
     document.getElementById(id).querySelectorAll('option').forEach(o=>o.selected=false);
