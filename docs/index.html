@@ -260,6 +260,19 @@
       <div class="table-scroll" id="despesasLancWrap"></div>
     </section>
 
+    <section>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h2 style="border:none;margin:0;padding:0;">Despesas Mês a Mês</h2>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label class="muted">Ano: </label><select id="despMMAnoSelect"><option value="">Todos</option></select>
+          <label class="muted">Mês anterior: </label><select id="despMMPrevSelect"></select>
+          <label class="muted">Mês atual: </label><select id="despMMCurSelect"></select>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:4px;">Compara lançamento a lançamento o mês atual com o mês anterior selecionados acima. Lançamentos recorrentes (mesmo Departamento + Categoria + Empresa) são casados entre os dois meses mesmo que a descrição/NF mude — quando um existe só em um dos dois meses, aparece com "—" do outro lado. Filtre o ano se quiser restringir os meses disponíveis; deixe em "Todos" para usar a base inteira.</p>
+      <div class="table-scroll" id="despMMWrap" style="margin-top:14px;"></div>
+    </section>
+
   </div>
 
   <!-- ===================== PÁGINA 4 — DÍZIMO/OFERTA ===================== -->
@@ -1045,6 +1058,116 @@ function renderDespesasLancamentos(){
   });
 }
 
+/* ===================== Despesas Mês a Mês (comparação Mês Anterior x Mês Atual) ===================== */
+// Chave de "mesmo lançamento recorrente" entre dois meses: Departamento + Categoria +
+// Empresa. Não usa Descrição/NF porque esses mudam todo mês (número da fatura etc.) —
+// é a mesma lógica de despesaPatternKey(), só que sem exigir que já tenha sido
+// classificado manualmente antes.
+function despMMKey(l){ return normalizeName(l.departamento||'')+'|'+normalizeName(l.categoria||'')+'|'+normalizeName(l.empresa||''); }
+
+function despMMYears(){
+  const years = new Set();
+  getSortedMonthKeys().forEach(k=>{ if(state[k].despesasLancamentos && state[k].despesasLancamentos.length) years.add(k.split('-')[0]); });
+  return Array.from(years).sort();
+}
+
+function despMMMonthKeys(){
+  const ano = document.getElementById('despMMAnoSelect').value;
+  return getSortedMonthKeys().filter(k=>{
+    if(!(state[k].despesasLancamentos && state[k].despesasLancamentos.length)) return false;
+    if(ano && k.split('-')[0]!==ano) return false;
+    return true;
+  });
+}
+
+function renderDespMMFiltros(){
+  const anoSel = document.getElementById('despMMAnoSelect');
+  const anoPrevVal = anoSel.value;
+  const years = despMMYears();
+  anoSel.innerHTML = '<option value="">Todos</option>' + years.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
+  anoSel.value = years.includes(anoPrevVal) ? anoPrevVal : '';
+
+  const keys = despMMMonthKeys();
+  const prevSel = document.getElementById('despMMPrevSelect');
+  const curSel = document.getElementById('despMMCurSelect');
+  const prevValOld = prevSel.value, curValOld = curSel.value;
+  const optsHtml = keys.map(k=>'<option value="'+k+'">'+monthLabel(k)+'</option>').join('');
+  prevSel.innerHTML = optsHtml;
+  curSel.innerHTML = optsHtml;
+
+  curSel.value = keys.includes(curValOld) ? curValOld : (keys[keys.length-1] || '');
+  const curIdx = keys.indexOf(curSel.value);
+  const defaultPrev = curIdx>0 ? keys[curIdx-1] : '';
+  prevSel.value = keys.includes(prevValOld) ? prevValOld : defaultPrev;
+}
+
+function computeDespMMRows(prevKey, curKey){
+  const prevLanc = state[prevKey]?.despesasLancamentos || [];
+  const curLanc = state[curKey]?.despesasLancamentos || [];
+  const groups = new Map();
+  function ensure(l){
+    const k = despMMKey(l);
+    if(!groups.has(k)) groups.set(k, { departamento:l.departamento, categoria:l.categoria, empresa:l.empresa, prevItems:[], curItems:[] });
+    return groups.get(k);
+  }
+  prevLanc.forEach(l=>ensure(l).prevItems.push(l));
+  curLanc.forEach(l=>ensure(l).curItems.push(l));
+
+  return Array.from(groups.values()).map(g=>{
+    const temPrev = g.prevItems.length>0, temCur = g.curItems.length>0;
+    const valorAnterior = temPrev ? round2(sum(g.prevItems.map(l=>l.valor))) : null;
+    const valorAtual = temCur ? round2(sum(g.curItems.map(l=>l.valor))) : null;
+    const allItems = [...g.prevItems, ...g.curItems];
+    const tipos = new Set(allItems.map(l=>l.tipoDespesa).filter(Boolean));
+    const tipo = tipos.size===1 ? Array.from(tipos)[0] : (tipos.size>1 ? 'Vários' : '');
+    const descricao = allItems.length===1 ? allItems[0].descricao : (allItems.length+' lançamentos');
+    const varPct = (temPrev && temCur && valorAnterior!==0) ? ((valorAtual/valorAnterior-1)*100) : null;
+    let status = null;
+    if(temCur && !temPrev) status = 'novo';
+    else if(temPrev && !temCur) status = 'naoRepetiu';
+    return { departamento:g.departamento, categoria:g.categoria, empresa:g.empresa, tipo, descricao, valorAnterior, valorAtual, varPct, status };
+  });
+}
+
+const despMMColumns = [
+  { key:'departamento', label:'Departamento', left:true },
+  { key:'categoria', label:'Categoria', left:true },
+  { key:'descricao', label:'Descrição', left:true, format:r=>'<span title="'+escapeHtml(r.descricao)+'">'+escapeHtml(truncate(r.descricao,55))+'</span>' },
+  { key:'tipo', label:'Tipo' },
+  { key:'empresa', label:'Empresa', left:true, format:r=>escapeHtml(r.empresa) },
+  { key:'valorAnterior', label:'Mês Anterior', format:r=>r.valorAnterior==null?'—':brl(r.valorAnterior), cellClass:r=>r.valorAnterior==null?'':'orange-txt' },
+  { key:'valorAtual', label:'Mês Atual', format:r=>r.valorAtual==null?'—':brl(r.valorAtual), cellClass:r=>r.valorAtual==null?'':'orange-txt' },
+  { key:'varPct', label:'Variação',
+    sortValue:r=>r.varPct==null?(r.status==='novo'?999999:-999999):r.varPct,
+    format:r=>{
+      if(r.status==='novo') return '<span class="muted">Novo</span>';
+      if(r.status==='naoRepetiu') return '<span class="muted">Não repetiu</span>';
+      if(r.varPct==null) return '—';
+      return (r.varPct>=0?'▲ ':'▼ ')+pctAbs(r.varPct);
+    },
+    cellClass:r=>r.varPct==null?'':(r.varPct<=0?'var-up':'var-down') }
+];
+let despMMSortState = { key:'valorAtual', dir:'desc', onChange: ()=>renderDespMM() };
+
+function renderDespMM(){
+  const prevKey = document.getElementById('despMMPrevSelect').value;
+  const curKey = document.getElementById('despMMCurSelect').value;
+  const wrap = document.getElementById('despMMWrap');
+  if(!curKey && !prevKey){ wrap.innerHTML = '<p class="muted">Nenhum mês disponível para comparar.</p>'; return; }
+  const rows = computeDespMMRows(prevKey, curKey);
+  despMMColumns.find(c=>c.key==='valorAnterior').label = 'Mês Anterior'+(prevKey?' — '+monthLabel(prevKey):'');
+  despMMColumns.find(c=>c.key==='valorAtual').label = 'Mês Atual'+(curKey?' — '+monthLabel(curKey):'');
+  if(!rows.length){ wrap.innerHTML = '<p class="muted">Nenhum lançamento de despesa nos meses selecionados.</p>'; return; }
+  const totalAnterior = round2(sum(rows.map(r=>r.valorAnterior||0)));
+  const totalAtual = round2(sum(rows.map(r=>r.valorAtual||0)));
+  const totalVarPct = (totalAnterior!==0) ? ((totalAtual/totalAnterior-1)*100) : null;
+  const footer = '<tr class="total"><td colspan="5">TOTAL — '+rows.length+' lançamentos agrupados'+
+    (prevKey?' ('+monthLabel(prevKey)+' → '+(curKey?monthLabel(curKey):'—')+')':'')+'</td>'+
+    '<td class="orange-txt">'+brl(totalAnterior)+'</td><td class="orange-txt">'+brl(totalAtual)+'</td>'+
+    '<td class="'+(totalVarPct==null?'':(totalVarPct<=0?'var-up':'var-down'))+'">'+(totalVarPct==null?'—':((totalVarPct>=0?'▲ ':'▼ ')+pctAbs(totalVarPct)))+'</td></tr>';
+  renderSortableTable('despMMWrap', despMMColumns, rows, despMMSortState, footer);
+}
+
 /* ===================== PÁGINA 4 — Dízimo/Oferta ===================== */
 function renderDoadoresMonthSelect(){ fillMonthSelect('doadoresMonthSelect', k=>state[k].doadores); }
 
@@ -1682,6 +1805,8 @@ function renderAll(){
     ['classificação de despesas', refreshDespesaClassResolved],
     ['despesas por tipo (KPIs)', renderDespesasTipoKpis],
     ['lançamentos de despesas', renderDespesasLancamentos],
+    ['filtros despesas mês a mês', renderDespMMFiltros],
+    ['despesas mês a mês', renderDespMM],
     ['seletor de doadores', renderDoadoresMonthSelect],
     ['doadores (cards)', renderDoadoresRow],
     ['doadores (gráfico)', renderDoadoresChart],
@@ -1736,6 +1861,10 @@ document.getElementById('btnToggleTotalDizimo').addEventListener('click', ()=>{
 
 document.getElementById('fidDetailClose').addEventListener('click', hideFidDetail);
 document.getElementById('fidDetailOverlay').addEventListener('click', e=>{ if(e.target.id==='fidDetailOverlay') hideFidDetail(); });
+
+document.getElementById('despMMAnoSelect').addEventListener('change', ()=>{ renderDespMMFiltros(); renderDespMM(); });
+document.getElementById('despMMPrevSelect').addEventListener('change', renderDespMM);
+document.getElementById('despMMCurSelect').addEventListener('change', renderDespMM);
 
 document.getElementById('pcDeSelect').addEventListener('change', renderPcAll);
 document.getElementById('pcAteSelect').addEventListener('change', renderPcAll);
