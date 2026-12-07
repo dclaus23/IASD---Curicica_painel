@@ -108,6 +108,22 @@
   .fidDetailBtn{width:24px;height:24px;padding:0;border-radius:50%;border:1px solid var(--blue);background:#fff;color:var(--blue);font-weight:700;line-height:1;cursor:pointer;font-size:14px;}
   .fidDetailBtn:hover{background:var(--blue);color:#fff;}
   .pill-btn{padding:8px 14px;border:1px solid var(--blue);border-radius:6px;background:#fff;color:var(--blue);cursor:pointer;font-weight:600;font-size:14px;}
+
+  /* Filtros estilo "list box" (Qlik): fechado por padrão, clica abre, seleção numa caixa restringe os valores relacionados nas outras. */
+  .mm-filter{position:relative;display:inline-block;}
+  .mm-filter-btn{padding:8px 12px;border-radius:6px;border:1px solid #ccc;background:#fff;font-size:13px;cursor:pointer;min-width:150px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--navy);}
+  .mm-filter-btn:hover{border-color:var(--blue);}
+  .mm-filter-btn.has-selection{border-color:var(--blue);background:#EAF2FB;}
+  .mm-filter-btn .arrow{font-size:9px;color:var(--gray);}
+  .mm-filter-badge{background:var(--blue);color:#fff;border-radius:10px;font-size:11px;padding:1px 7px;font-weight:700;}
+  .mm-filter-panel{position:absolute;top:100%;left:0;z-index:60;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:6px;margin-top:4px;min-width:230px;max-height:260px;overflow-y:auto;display:none;}
+  .mm-filter-panel.open{display:block;}
+  .mm-filter-opt{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:5px;font-size:13px;cursor:pointer;}
+  .mm-filter-opt:hover{background:#F2F4F6;}
+  .mm-filter-opt input{margin:0;}
+  .mm-filter-empty{padding:8px;font-size:12.5px;color:var(--gray);font-style:italic;}
+  .mm-filter-actions{display:flex;justify-content:flex-end;padding:6px 4px 2px;border-top:1px solid var(--border);margin-top:4px;}
+  .mm-filter-actions button{background:none;border:none;color:var(--blue);font-size:12px;cursor:pointer;padding:2px 4px;font-weight:600;}
   .auto-badge{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:10px;background:#FFF4E5;border:1px solid #F5C26B;color:#8a5a00;font-size:11px;font-weight:600;white-space:nowrap;cursor:help;}
   #fidDetailOverlay{position:fixed;inset:0;background:rgba(14,40,65,0.55);display:none;align-items:center;justify-content:center;z-index:5000;padding:16px;}
   #fidDetailOverlay .box{background:#fff;border-radius:10px;padding:24px;max-width:640px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.35);}
@@ -271,20 +287,31 @@
           </span>
         </div>
       </div>
-      <p class="muted" style="margin-top:4px;">Compara lançamentos recorrentes (mesmo Departamento + Categoria + Empresa) entre meses, mesmo que a descrição/NF mude — quando um existe só em um dos meses comparados, aparece com "—" do outro lado. Filtre o ano se quiser restringir os meses disponíveis; deixe em "Todos" para usar a base inteira. Use os filtros abaixo para restringir por Departamento, Categoria, Tipo ou Empresa.</p>
-      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;">
+      <p class="muted" style="margin-top:4px;">Compara lançamentos recorrentes (mesmo Departamento + Categoria + Empresa) entre meses, mesmo que a descrição/NF mude — quando um existe só em um dos meses comparados, aparece com "—" do outro lado. Filtre o ano se quiser restringir os meses disponíveis; deixe em "Todos" para usar a base inteira. Clique nas caixas abaixo pra filtrar por Departamento, Categoria, Tipo ou Empresa — selecionar um valor restringe automaticamente os valores relacionados nas outras caixas (igual seleção no Qlik).</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;">
         <div class="rank-toggle" id="despMMViewToggle">
           <button type="button" data-view="dual" class="rank-btn active">Dual (2 meses)</button>
           <button type="button" data-view="todos" class="rank-btn">Todos os Meses</button>
         </div>
-        <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Departamento</label><select id="despMMFiltroDepartamento" multiple size="4" style="min-width:160px;"></select></div>
-        <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Categoria</label><select id="despMMFiltroCategoria" multiple size="4" style="min-width:160px;"></select></div>
-        <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Tipo</label><select id="despMMFiltroTipo" multiple size="4" style="min-width:140px;"></select></div>
-        <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Empresa</label><select id="despMMFiltroEmpresa" multiple size="4" style="min-width:180px;"></select></div>
+        <div class="mm-filter" id="mmFiltroWrap_departamento">
+          <button type="button" class="mm-filter-btn" data-dim="departamento">Departamento <span class="arrow">▾</span></button>
+          <div class="mm-filter-panel" id="mmPanel_departamento"></div>
+        </div>
+        <div class="mm-filter" id="mmFiltroWrap_categoria">
+          <button type="button" class="mm-filter-btn" data-dim="categoria">Categoria <span class="arrow">▾</span></button>
+          <div class="mm-filter-panel" id="mmPanel_categoria"></div>
+        </div>
+        <div class="mm-filter" id="mmFiltroWrap_tipo">
+          <button type="button" class="mm-filter-btn" data-dim="tipo">Tipo <span class="arrow">▾</span></button>
+          <div class="mm-filter-panel" id="mmPanel_tipo"></div>
+        </div>
+        <div class="mm-filter" id="mmFiltroWrap_empresa">
+          <button type="button" class="mm-filter-btn" data-dim="empresa">Empresa <span class="arrow">▾</span></button>
+          <div class="mm-filter-panel" id="mmPanel_empresa"></div>
+        </div>
         <button type="button" id="btnDespMMLimparFiltros" class="pill-btn">Limpar filtros</button>
         <button type="button" id="btnDespMMExportar" class="pill-btn">⬇ Exportar para Excel</button>
       </div>
-      <p class="muted" style="margin-top:4px;font-size:12px;">Segure Ctrl (ou Cmd no Mac) pra selecionar mais de um valor em cada filtro. Nenhum selecionado = sem filtro naquela dimensão.</p>
       <div class="table-scroll" id="despMMWrap" style="margin-top:14px;"></div>
     </section>
 
@@ -1118,37 +1145,102 @@ function renderDespMMFiltros(){
   prevSel.value = keys.includes(prevValOld) ? prevValOld : defaultPrev;
 }
 
-// Popula os 4 multi-selects de filtro (Departamento/Categoria/Tipo/Empresa) com os
-// valores que existem nos lançamentos dos meses do Ano filtrado acima — preserva a
-// seleção atual se o valor ainda existir na nova lista.
-const DESP_MM_DIM_FIELDS = [
-  { id:'despMMFiltroDepartamento', field:'departamento' },
-  { id:'despMMFiltroCategoria', field:'categoria' },
-  { id:'despMMFiltroTipo', field:'tipoDespesa' },
-  { id:'despMMFiltroEmpresa', field:'empresa' }
+// Filtros estilo "list box" do Qlik: cada dimensão guarda um Set de valores
+// selecionados. Ao montar as OPÇÕES de uma caixa, filtramos os lançamentos pelas
+// outras 3 dimensões (mas não pela própria) — assim os valores que aparecem numa
+// caixa já refletem o que é "possível" dado o que foi selecionado nas outras
+// (cascata/seleção associativa). A própria seleção de uma caixa nunca se filtra a
+// si mesma, senão sumiria a opção assim que fosse marcada.
+const DESP_MM_DIMS = [
+  { key:'departamento', field:'departamento' },
+  { key:'categoria', field:'categoria' },
+  { key:'tipo', field:'tipoDespesa' },
+  { key:'empresa', field:'empresa' }
 ];
-function renderDespMMDimFiltros(){
-  const lanc = despMMMonthKeys().flatMap(k=>state[k].despesasLancamentos||[]);
-  DESP_MM_DIM_FIELDS.forEach(d=>{
-    const sel = document.getElementById(d.id);
-    const selectedOld = Array.from(sel.selectedOptions).map(o=>o.value);
-    const values = Array.from(new Set(lanc.map(l=>l[d.field]).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
-    sel.innerHTML = values.map(v=>'<option value="'+escapeHtml(v)+'"'+(selectedOld.includes(v)?' selected':'')+'>'+escapeHtml(v)+'</option>').join('');
+let despMMFiltro = { departamento: new Set(), categoria: new Set(), tipo: new Set(), empresa: new Set() };
+let despMMPainelAberto = null; // key da dimensão com o painel aberto, ou null
+
+function despMMTodosLancamentos(){ return despMMMonthKeys().flatMap(k=>state[k].despesasLancamentos||[]); }
+
+function despMMLancFiltradoExceto(exceptKey){
+  return despMMTodosLancamentos().filter(l=>{
+    for(const d of DESP_MM_DIMS){
+      if(d.key===exceptKey) continue;
+      const sel = despMMFiltro[d.key];
+      if(sel.size && !sel.has(l[d.field])) return false;
+    }
+    return true;
   });
 }
 
-function despMMFiltroValores(selectId){ return Array.from(document.getElementById(selectId).selectedOptions).map(o=>o.value); }
-
 function despMMPassaFiltro(l){
-  const fd = despMMFiltroValores('despMMFiltroDepartamento');
-  const fc = despMMFiltroValores('despMMFiltroCategoria');
-  const ft = despMMFiltroValores('despMMFiltroTipo');
-  const fe = despMMFiltroValores('despMMFiltroEmpresa');
-  if(fd.length && !fd.includes(l.departamento)) return false;
-  if(fc.length && !fc.includes(l.categoria)) return false;
-  if(ft.length && !ft.includes(l.tipoDespesa)) return false;
-  if(fe.length && !fe.includes(l.empresa)) return false;
+  for(const d of DESP_MM_DIMS){
+    const sel = despMMFiltro[d.key];
+    if(sel.size && !sel.has(l[d.field])) return false;
+  }
   return true;
+}
+
+// Remove das seleções valores que deixaram de existir na base/ano filtrado (ex:
+// trocou o Ano e aquele valor não existe mais nesse período).
+function despMMReconciliaFiltros(){
+  const todos = despMMTodosLancamentos();
+  DESP_MM_DIMS.forEach(d=>{
+    const existentes = new Set(todos.map(l=>l[d.field]).filter(Boolean));
+    Array.from(despMMFiltro[d.key]).forEach(v=>{ if(!existentes.has(v)) despMMFiltro[d.key].delete(v); });
+  });
+}
+
+function despMMDimValues(dimKey){
+  const dim = DESP_MM_DIMS.find(d=>d.key===dimKey);
+  const lanc = despMMLancFiltradoExceto(dimKey);
+  return Array.from(new Set(lanc.map(l=>l[dim.field]).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+}
+
+const DESP_MM_DIM_LABELS = { departamento:'Departamento', categoria:'Categoria', tipo:'Tipo', empresa:'Empresa' };
+
+function renderDespMMFiltroBotoes(){
+  DESP_MM_DIMS.forEach(d=>{
+    const btn = document.querySelector('.mm-filter-btn[data-dim="'+d.key+'"]');
+    const n = despMMFiltro[d.key].size;
+    btn.classList.toggle('has-selection', n>0);
+    btn.innerHTML = DESP_MM_DIM_LABELS[d.key] + (n>0 ? ' <span class="mm-filter-badge">'+n+'</span>' : '') + ' <span class="arrow">▾</span>';
+  });
+}
+
+function renderDespMMFiltroPanel(dimKey){
+  const panel = document.getElementById('mmPanel_'+dimKey);
+  const values = despMMDimValues(dimKey);
+  const selected = despMMFiltro[dimKey];
+  if(!values.length){ panel.innerHTML = '<div class="mm-filter-empty">Nenhum valor disponível com os outros filtros atuais.</div>'; return; }
+  panel.innerHTML = values.map((v,i)=>{
+    return '<label class="mm-filter-opt"><input type="checkbox" data-dim="'+dimKey+'" data-idx="'+i+'" '+(selected.has(v)?'checked':'')+'> '+escapeHtml(v)+'</label>';
+  }).join('') + '<div class="mm-filter-actions"><button type="button" class="mmClearOne" data-dim="'+dimKey+'">Limpar esta</button></div>';
+  // guarda os valores reais num array no próprio elemento (evita escapar/desescapar em atributos pra nomes com aspas etc.)
+  panel.__values = values;
+  panel.querySelectorAll('input[type=checkbox]').forEach(cb=>{
+    cb.addEventListener('change', ()=>{
+      const v = panel.__values[Number(cb.getAttribute('data-idx'))];
+      if(cb.checked) despMMFiltro[dimKey].add(v); else despMMFiltro[dimKey].delete(v);
+      renderDespMMFiltroBotoes();
+      renderDespMMTodosPaineis();
+      renderDespMM();
+    });
+  });
+  panel.querySelector('.mmClearOne').addEventListener('click', ()=>{
+    despMMFiltro[dimKey].clear();
+    renderDespMMFiltroBotoes();
+    renderDespMMTodosPaineis();
+    renderDespMM();
+  });
+}
+
+function renderDespMMTodosPaineis(){ DESP_MM_DIMS.forEach(d=>renderDespMMFiltroPanel(d.key)); }
+
+function renderDespMMFiltrosDimensao(){
+  despMMReconciliaFiltros();
+  renderDespMMFiltroBotoes();
+  renderDespMMTodosPaineis();
 }
 
 function computeDespMMRows(prevKey, curKey){
@@ -1978,7 +2070,7 @@ function renderAll(){
     ['despesas por tipo (KPIs)', renderDespesasTipoKpis],
     ['lançamentos de despesas', renderDespesasLancamentos],
     ['filtros despesas mês a mês', renderDespMMFiltros],
-    ['filtros por dimensão (despesas mês a mês)', renderDespMMDimFiltros],
+    ['filtros por dimensão (despesas mês a mês)', renderDespMMFiltrosDimensao],
     ['despesas mês a mês', renderDespMM],
     ['seletor de doadores', renderDoadoresMonthSelect],
     ['doadores (cards)', renderDoadoresRow],
@@ -2035,7 +2127,7 @@ document.getElementById('btnToggleTotalDizimo').addEventListener('click', ()=>{
 document.getElementById('fidDetailClose').addEventListener('click', hideFidDetail);
 document.getElementById('fidDetailOverlay').addEventListener('click', e=>{ if(e.target.id==='fidDetailOverlay') hideFidDetail(); });
 
-document.getElementById('despMMAnoSelect').addEventListener('change', ()=>{ renderDespMMFiltros(); renderDespMMDimFiltros(); renderDespMM(); });
+document.getElementById('despMMAnoSelect').addEventListener('change', ()=>{ renderDespMMFiltros(); renderDespMMFiltrosDimensao(); renderDespMM(); });
 document.getElementById('despMMPrevSelect').addEventListener('change', renderDespMM);
 document.getElementById('despMMCurSelect').addEventListener('change', renderDespMM);
 document.querySelectorAll('#despMMViewToggle .rank-btn').forEach(btn=>{
@@ -2047,15 +2139,26 @@ document.querySelectorAll('#despMMViewToggle .rank-btn').forEach(btn=>{
     renderDespMM();
   });
 });
-['despMMFiltroDepartamento','despMMFiltroCategoria','despMMFiltroTipo','despMMFiltroEmpresa'].forEach(id=>{
-  document.getElementById(id).addEventListener('change', renderDespMM);
-});
 document.getElementById('btnDespMMExportar').addEventListener('click', exportDespMMCSV);
 document.getElementById('btnDespMMLimparFiltros').addEventListener('click', ()=>{
-  ['despMMFiltroDepartamento','despMMFiltroCategoria','despMMFiltroTipo','despMMFiltroEmpresa'].forEach(id=>{
-    document.getElementById(id).querySelectorAll('option').forEach(o=>o.selected=false);
-  });
+  DESP_MM_DIMS.forEach(d=>despMMFiltro[d.key].clear());
+  renderDespMMFiltroBotoes();
+  renderDespMMTodosPaineis();
   renderDespMM();
+});
+// Abre/fecha cada caixa de filtro ao clicar no botão; clicar fora fecha todas.
+document.querySelectorAll('.mm-filter-btn').forEach(btn=>{
+  btn.addEventListener('click', e=>{
+    e.stopPropagation();
+    const dim = btn.getAttribute('data-dim');
+    const panel = document.getElementById('mmPanel_'+dim);
+    const estavaAberto = panel.classList.contains('open');
+    document.querySelectorAll('.mm-filter-panel').forEach(p=>p.classList.remove('open'));
+    if(!estavaAberto) panel.classList.add('open');
+  });
+});
+document.addEventListener('click', e=>{
+  if(!e.target.closest('.mm-filter')) document.querySelectorAll('.mm-filter-panel').forEach(p=>p.classList.remove('open'));
 });
 
 document.getElementById('pcDeSelect').addEventListener('change', renderPcAll);
