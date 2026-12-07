@@ -265,11 +265,25 @@
         <h2 style="border:none;margin:0;padding:0;">Despesas Mês a Mês</h2>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <label class="muted">Ano: </label><select id="despMMAnoSelect"><option value="">Todos</option></select>
-          <label class="muted">Mês anterior: </label><select id="despMMPrevSelect"></select>
-          <label class="muted">Mês atual: </label><select id="despMMCurSelect"></select>
+          <span id="despMMDualSelectsWrap" style="display:flex;gap:10px;align-items:center;">
+            <label class="muted">Mês anterior: </label><select id="despMMPrevSelect"></select>
+            <label class="muted">Mês atual: </label><select id="despMMCurSelect"></select>
+          </span>
         </div>
       </div>
-      <p class="muted" style="margin-top:4px;">Compara lançamento a lançamento o mês atual com o mês anterior selecionados acima. Lançamentos recorrentes (mesmo Departamento + Categoria + Empresa) são casados entre os dois meses mesmo que a descrição/NF mude — quando um existe só em um dos dois meses, aparece com "—" do outro lado. Filtre o ano se quiser restringir os meses disponíveis; deixe em "Todos" para usar a base inteira.</p>
+      <p class="muted" style="margin-top:4px;">Compara lançamentos recorrentes (mesmo Departamento + Categoria + Empresa) entre meses, mesmo que a descrição/NF mude — quando um existe só em um dos meses comparados, aparece com "—" do outro lado. Filtre o ano se quiser restringir os meses disponíveis; deixe em "Todos" para usar a base inteira. Use os filtros abaixo para restringir por Departamento, Categoria, Tipo ou Empresa.</p>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;">
+        <div class="rank-toggle" id="despMMViewToggle">
+          <button type="button" data-view="dual" class="rank-btn active">Dual (2 meses)</button>
+          <button type="button" data-view="todos" class="rank-btn">Todos os Meses</button>
+        </div>
+        <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Departamento</label><select id="despMMFiltroDepartamento" multiple size="4" style="min-width:160px;"></select></div>
+        <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Categoria</label><select id="despMMFiltroCategoria" multiple size="4" style="min-width:160px;"></select></div>
+        <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Tipo</label><select id="despMMFiltroTipo" multiple size="4" style="min-width:140px;"></select></div>
+        <div><label class="muted" style="display:block;font-size:12px;margin-bottom:3px;">Empresa</label><select id="despMMFiltroEmpresa" multiple size="4" style="min-width:180px;"></select></div>
+        <button type="button" id="btnDespMMLimparFiltros" class="pill-btn">Limpar filtros</button>
+      </div>
+      <p class="muted" style="margin-top:4px;font-size:12px;">Segure Ctrl (ou Cmd no Mac) pra selecionar mais de um valor em cada filtro. Nenhum selecionado = sem filtro naquela dimensão.</p>
       <div class="table-scroll" id="despMMWrap" style="margin-top:14px;"></div>
     </section>
 
@@ -1058,8 +1072,8 @@ function renderDespesasLancamentos(){
   });
 }
 
-/* ===================== Despesas Mês a Mês (comparação Mês Anterior x Mês Atual) ===================== */
-// Chave de "mesmo lançamento recorrente" entre dois meses: Departamento + Categoria +
+/* ===================== Despesas Mês a Mês (Dual ou Todos os Meses, com filtros por dimensão) ===================== */
+// Chave de "mesmo lançamento recorrente" entre meses: Departamento + Categoria +
 // Empresa. Não usa Descrição/NF porque esses mudam todo mês (número da fatura etc.) —
 // é a mesma lógica de despesaPatternKey(), só que sem exigir que já tenha sido
 // classificado manualmente antes.
@@ -1079,6 +1093,8 @@ function despMMMonthKeys(){
     return true;
   });
 }
+
+let despMMView = 'dual'; // 'dual' | 'todos'
 
 function renderDespMMFiltros(){
   const anoSel = document.getElementById('despMMAnoSelect');
@@ -1101,9 +1117,42 @@ function renderDespMMFiltros(){
   prevSel.value = keys.includes(prevValOld) ? prevValOld : defaultPrev;
 }
 
+// Popula os 4 multi-selects de filtro (Departamento/Categoria/Tipo/Empresa) com os
+// valores que existem nos lançamentos dos meses do Ano filtrado acima — preserva a
+// seleção atual se o valor ainda existir na nova lista.
+const DESP_MM_DIM_FIELDS = [
+  { id:'despMMFiltroDepartamento', field:'departamento' },
+  { id:'despMMFiltroCategoria', field:'categoria' },
+  { id:'despMMFiltroTipo', field:'tipoDespesa' },
+  { id:'despMMFiltroEmpresa', field:'empresa' }
+];
+function renderDespMMDimFiltros(){
+  const lanc = despMMMonthKeys().flatMap(k=>state[k].despesasLancamentos||[]);
+  DESP_MM_DIM_FIELDS.forEach(d=>{
+    const sel = document.getElementById(d.id);
+    const selectedOld = Array.from(sel.selectedOptions).map(o=>o.value);
+    const values = Array.from(new Set(lanc.map(l=>l[d.field]).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    sel.innerHTML = values.map(v=>'<option value="'+escapeHtml(v)+'"'+(selectedOld.includes(v)?' selected':'')+'>'+escapeHtml(v)+'</option>').join('');
+  });
+}
+
+function despMMFiltroValores(selectId){ return Array.from(document.getElementById(selectId).selectedOptions).map(o=>o.value); }
+
+function despMMPassaFiltro(l){
+  const fd = despMMFiltroValores('despMMFiltroDepartamento');
+  const fc = despMMFiltroValores('despMMFiltroCategoria');
+  const ft = despMMFiltroValores('despMMFiltroTipo');
+  const fe = despMMFiltroValores('despMMFiltroEmpresa');
+  if(fd.length && !fd.includes(l.departamento)) return false;
+  if(fc.length && !fc.includes(l.categoria)) return false;
+  if(ft.length && !ft.includes(l.tipoDespesa)) return false;
+  if(fe.length && !fe.includes(l.empresa)) return false;
+  return true;
+}
+
 function computeDespMMRows(prevKey, curKey){
-  const prevLanc = state[prevKey]?.despesasLancamentos || [];
-  const curLanc = state[curKey]?.despesasLancamentos || [];
+  const prevLanc = (state[prevKey]?.despesasLancamentos || []).filter(despMMPassaFiltro);
+  const curLanc = (state[curKey]?.despesasLancamentos || []).filter(despMMPassaFiltro);
   const groups = new Map();
   function ensure(l){
     const k = despMMKey(l);
@@ -1149,7 +1198,7 @@ const despMMColumns = [
 ];
 let despMMSortState = { key:'valorAtual', dir:'desc', onChange: ()=>renderDespMM() };
 
-function renderDespMM(){
+function renderDespMMDual(){
   const prevKey = document.getElementById('despMMPrevSelect').value;
   const curKey = document.getElementById('despMMCurSelect').value;
   const wrap = document.getElementById('despMMWrap');
@@ -1157,7 +1206,7 @@ function renderDespMM(){
   const rows = computeDespMMRows(prevKey, curKey);
   despMMColumns.find(c=>c.key==='valorAnterior').label = 'Mês Anterior'+(prevKey?' — '+monthLabel(prevKey):'');
   despMMColumns.find(c=>c.key==='valorAtual').label = 'Mês Atual'+(curKey?' — '+monthLabel(curKey):'');
-  if(!rows.length){ wrap.innerHTML = '<p class="muted">Nenhum lançamento de despesa nos meses selecionados.</p>'; return; }
+  if(!rows.length){ wrap.innerHTML = '<p class="muted">Nenhum lançamento de despesa nos meses/filtros selecionados.</p>'; return; }
   const totalAnterior = round2(sum(rows.map(r=>r.valorAnterior||0)));
   const totalAtual = round2(sum(rows.map(r=>r.valorAtual||0)));
   const totalVarPct = (totalAnterior!==0) ? ((totalAtual/totalAnterior-1)*100) : null;
@@ -1166,6 +1215,63 @@ function renderDespMM(){
     '<td class="orange-txt">'+brl(totalAnterior)+'</td><td class="orange-txt">'+brl(totalAtual)+'</td>'+
     '<td class="'+(totalVarPct==null?'':(totalVarPct<=0?'var-up':'var-down'))+'">'+(totalVarPct==null?'—':((totalVarPct>=0?'▲ ':'▼ ')+pctAbs(totalVarPct)))+'</td></tr>';
   renderSortableTable('despMMWrap', despMMColumns, rows, despMMSortState, footer);
+}
+
+function computeDespMMPivotRows(months){
+  const groups = new Map();
+  months.forEach(mk=>{
+    (state[mk]?.despesasLancamentos||[]).filter(despMMPassaFiltro).forEach(l=>{
+      const k = despMMKey(l);
+      if(!groups.has(k)) groups.set(k, { departamento:l.departamento, categoria:l.categoria, empresa:l.empresa, itemsPorMes:{}, allItems:[] });
+      const g = groups.get(k);
+      if(!g.itemsPorMes[mk]) g.itemsPorMes[mk] = [];
+      g.itemsPorMes[mk].push(l);
+      g.allItems.push(l);
+    });
+  });
+  return Array.from(groups.values()).map(g=>{
+    const tipos = new Set(g.allItems.map(l=>l.tipoDespesa).filter(Boolean));
+    const row = {
+      departamento: g.departamento, categoria: g.categoria, empresa: g.empresa,
+      tipo: tipos.size===1 ? Array.from(tipos)[0] : (tipos.size>1 ? 'Vários' : ''),
+      descricao: g.allItems.length===1 ? g.allItems[0].descricao : (g.allItems.length+' lançamentos')
+    };
+    let total = 0;
+    months.forEach(mk=>{
+      const items = g.itemsPorMes[mk];
+      if(items && items.length){ const v = round2(sum(items.map(l=>l.valor))); row[mk] = v; total += v; }
+      else row[mk] = null;
+    });
+    row.total = round2(total);
+    return row;
+  });
+}
+
+let despMMPivotSortState = { key:'total', dir:'desc', onChange: ()=>renderDespMMPivot() };
+
+function renderDespMMPivot(){
+  const months = despMMMonthKeys();
+  const wrap = document.getElementById('despMMWrap');
+  if(!months.length){ wrap.innerHTML = '<p class="muted">Nenhum mês disponível para o ano selecionado.</p>'; return; }
+  const rows = computeDespMMPivotRows(months);
+  if(!rows.length){ wrap.innerHTML = '<p class="muted">Nenhum lançamento de despesa nos meses/filtros selecionados.</p>'; return; }
+  const columns = [
+    { key:'departamento', label:'Departamento', left:true },
+    { key:'categoria', label:'Categoria', left:true },
+    { key:'descricao', label:'Descrição', left:true, format:r=>'<span title="'+escapeHtml(r.descricao)+'">'+escapeHtml(truncate(r.descricao,40))+'</span>' },
+    { key:'tipo', label:'Tipo' },
+    { key:'empresa', label:'Empresa', left:true, format:r=>escapeHtml(r.empresa) },
+    ...months.map(mk=>({ key:mk, label:monthLabel(mk), format:r=>r[mk]==null?'—':brl(r[mk]), cellClass:r=>r[mk]==null?'':'orange-txt' })),
+    { key:'total', label:'Total', format:r=>brl(r.total), cellClass:()=>'orange-txt' }
+  ];
+  const footerCells = months.map(mk=>'<td class="orange-txt">'+brl(round2(sum(rows.map(r=>r[mk]||0))))+'</td>').join('');
+  const grandTotal = round2(sum(rows.map(r=>r.total)));
+  const footer = '<tr class="total"><td colspan="5">TOTAL — '+rows.length+' lançamentos agrupados</td>'+footerCells+'<td class="orange-txt">'+brl(grandTotal)+'</td></tr>';
+  renderSortableTable('despMMWrap', columns, rows, despMMPivotSortState, footer);
+}
+
+function renderDespMM(){
+  if(despMMView==='todos') renderDespMMPivot(); else renderDespMMDual();
 }
 
 /* ===================== PÁGINA 4 — Dízimo/Oferta ===================== */
@@ -1806,6 +1912,7 @@ function renderAll(){
     ['despesas por tipo (KPIs)', renderDespesasTipoKpis],
     ['lançamentos de despesas', renderDespesasLancamentos],
     ['filtros despesas mês a mês', renderDespMMFiltros],
+    ['filtros por dimensão (despesas mês a mês)', renderDespMMDimFiltros],
     ['despesas mês a mês', renderDespMM],
     ['seletor de doadores', renderDoadoresMonthSelect],
     ['doadores (cards)', renderDoadoresRow],
@@ -1862,9 +1969,27 @@ document.getElementById('btnToggleTotalDizimo').addEventListener('click', ()=>{
 document.getElementById('fidDetailClose').addEventListener('click', hideFidDetail);
 document.getElementById('fidDetailOverlay').addEventListener('click', e=>{ if(e.target.id==='fidDetailOverlay') hideFidDetail(); });
 
-document.getElementById('despMMAnoSelect').addEventListener('change', ()=>{ renderDespMMFiltros(); renderDespMM(); });
+document.getElementById('despMMAnoSelect').addEventListener('change', ()=>{ renderDespMMFiltros(); renderDespMMDimFiltros(); renderDespMM(); });
 document.getElementById('despMMPrevSelect').addEventListener('change', renderDespMM);
 document.getElementById('despMMCurSelect').addEventListener('change', renderDespMM);
+document.querySelectorAll('#despMMViewToggle .rank-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#despMMViewToggle .rank-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    despMMView = btn.getAttribute('data-view');
+    document.getElementById('despMMDualSelectsWrap').style.display = despMMView==='dual' ? 'flex' : 'none';
+    renderDespMM();
+  });
+});
+['despMMFiltroDepartamento','despMMFiltroCategoria','despMMFiltroTipo','despMMFiltroEmpresa'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', renderDespMM);
+});
+document.getElementById('btnDespMMLimparFiltros').addEventListener('click', ()=>{
+  ['despMMFiltroDepartamento','despMMFiltroCategoria','despMMFiltroTipo','despMMFiltroEmpresa'].forEach(id=>{
+    document.getElementById(id).querySelectorAll('option').forEach(o=>o.selected=false);
+  });
+  renderDespMM();
+});
 
 document.getElementById('pcDeSelect').addEventListener('change', renderPcAll);
 document.getElementById('pcAteSelect').addEventListener('change', renderPcAll);
