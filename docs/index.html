@@ -136,6 +136,14 @@
   #tab-prestacao.presentation-mode th{padding:12px 14px;}
   #tab-prestacao.presentation-mode td{padding:12px 14px;}
   #tab-prestacao.presentation-mode .muted{font-size:14px;}
+  .import-drop{border:2px dashed var(--lightblue);border-radius:12px;background:#F7FBFD;padding:30px 20px;text-align:center;cursor:pointer;transition:.15s;margin-top:14px;}
+  .import-drop:hover,.import-drop.over{background:#E6F3FA;border-color:var(--blue);}
+  .import-log{background:#0E2841;color:#CFE3F1;border-radius:8px;padding:12px 14px;font-family:Consolas,monospace;font-size:12.5px;max-height:240px;overflow-y:auto;min-height:48px;}
+  .import-log .var-up{color:#8FD19E;} .import-log .var-down{color:#F2A0A0;}
+  .an-long{max-height:520px;overflow-y:auto;}
+  .an-alert{border-left:5px solid var(--blue);background:var(--card);border-radius:6px;padding:10px 14px;margin-bottom:10px;}
+  .an-alert-t{font-weight:700;color:var(--navy);font-size:14px;}
+  .an-alert-d{color:var(--gray);font-size:13px;margin-top:4px;}
 </style>
 </head>
 <body>
@@ -172,6 +180,8 @@
   <button class="tab-btn" data-tab="tab-despesas">Despesas</button>
   <button class="tab-btn" data-tab="tab-doadores">Dízimo/Oferta</button>
   <button class="tab-btn" data-tab="tab-prestacao">Prestação de Contas</button>
+  <button class="tab-btn" data-tab="tab-analises">Análises</button>
+  <button class="tab-btn" data-tab="tab-importar">Importar</button>
 </nav>
 
 <div id="libBanner"></div>
@@ -455,6 +465,116 @@
       </div>
       <div class="table-scroll" id="fidDetailTableWrap" style="margin-top:16px;"></div>
     </div>
+  </div>
+
+
+  <!-- ===================== ANÁLISES ===================== -->
+  <div id="tab-analises" class="tab-panel">
+
+    <section>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h2 style="border:none;margin:0;padding:0;">Análises</h2>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label class="muted">De: </label><select id="anDeSelect"></select>
+          <label class="muted">Até: </label><select id="anAteSelect"></select>
+        </div>
+      </div>
+      <p class="muted" id="anSubtitulo" style="margin-top:4px;"></p>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">O que merece atenção</h2>
+      <p class="muted">Alertas calculados por regras simples sobre os dados do período — 🔴 atenção, 🟡 observar, 🔵 oportunidade de economia. São pistas para investigar, não veredictos.</p>
+      <div id="anAlertasWrap" style="margin-top:12px;"></div>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Natureza das entradas — o que fica e o que é repassado</h2>
+      <p class="muted">Cada categoria de entrada do resumo financeiro, separada por destino: fica 100% na igreja, fica só uma parte (ex.: Ofertas Igreja 60%), é repassada, é subvenção ou rendimento. Usa a classificação e os percentuais que você já definiu na aba Entradas x Saídas.</p>
+      <label class="muted" style="display:inline-flex;gap:6px;align-items:center;margin-top:10px;cursor:pointer;"><input type="checkbox" id="anNatIncDizimo"> Incluir o Dízimo (vai 100% para a Associação e domina os números)</label>
+      <div class="kpis" id="anNatKpis" style="margin-top:14px;"></div>
+      <div class="chart-wrap" style="margin-top:14px;"><canvas id="chartAnNat" height="90"></canvas></div>
+      <p class="muted" id="anNatAviso" style="margin-top:10px;"></p>
+      <div class="table-scroll" id="anNatWrap" style="margin-top:6px;"></div>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Subvenções — recursos que não são entrada</h2>
+      <p class="muted">Subvenção não é receita da igreja: fica à parte, não soma em Entradas nem em "Fica na igreja". Aqui está o que foi recebido, por mês e por origem, para ficar visível sem se misturar com o resto.</p>
+      <div class="kpis" id="anSubKpis" style="margin-top:14px;"></div>
+      <div class="table-scroll" id="anSubWrap" style="margin-top:14px;"></div>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Picos de dízimo e oferta</h2>
+      <p class="muted">Mês de maior arrecadação no período, comparado com a média. Base: extrato de Fidelidade.</p>
+      <div class="kpis" id="anPicoKpis" style="margin-top:14px;"></div>
+      <div class="chart-wrap" style="margin-top:14px;"><canvas id="chartAnPico" height="90"></canvas></div>
+      <div class="table-scroll" id="anPicoWrap" style="margin-top:14px;"></div>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Despesas recorrentes</h2>
+      <p class="muted" id="anRecInfo"></p>
+      <div class="kpis" id="anRecKpis" style="margin-top:14px;"></div>
+      <div class="rank-toggle" id="anRecToggle" style="margin-top:14px;">
+        <button type="button" class="rank-btn active" data-f="recorrente">Recorrentes</button>
+        <button type="button" class="rank-btn" data-f="eventual">Eventuais</button>
+        <button type="button" class="rank-btn" data-f="todas">Todas</button>
+      </div>
+      <div class="table-scroll" id="anRecWrap" style="margin-top:10px;"></div>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Departamentos — quem mais gasta</h2>
+      <p class="muted">Despesas por departamento no período, quanto cada um recebeu de oferta e para onde a despesa está indo.</p>
+      <div class="chart-wrap" style="margin-top:14px;"><canvas id="chartAnDept" height="110"></canvas></div>
+      <div class="table-scroll" id="anDeptWrap" style="margin-top:14px;"></div>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Dizimistas recorrentes</h2>
+      <p class="muted">Perfil pela frequência no período: <b>Fiel</b> (≥ 75% dos meses), <b>Regular</b> (40–74%), <b>Esporádico</b> (&lt; 40%) e <b>Parou</b> (contribuía e não aparece nos 3 últimos meses).</p>
+      <div class="kpis" id="anDizKpis" style="margin-top:14px;"></div>
+      <div class="rank-toggle" id="anDizToggle" style="margin-top:14px;"></div>
+      <div class="table-scroll an-long" id="anDizWrap" style="margin-top:10px;"></div>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Ofertantes recorrentes</h2>
+      <p class="muted">Mesma leitura, para quem contribui com ofertas (qualquer categoria que não seja Dízimo).</p>
+      <div class="kpis" id="anOfKpis" style="margin-top:14px;"></div>
+      <div class="rank-toggle" id="anOfToggle" style="margin-top:14px;"></div>
+      <div class="table-scroll an-long" id="anOfWrap" style="margin-top:10px;"></div>
+    </section>
+
+  </div>
+
+  <!-- ===================== IMPORTAR ARQUIVOS ===================== -->
+  <div id="tab-importar" class="tab-panel">
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Importar arquivos do ACMS</h2>
+      <p class="muted">Solte aqui os mesmos .xlsx que você colocaria na pasta — o painel descobre o tipo pelo cabeçalho das colunas, mostra o que entendeu e só grava depois que você clicar em <b>Enviar</b>. Enviar de novo um mês que já existe <b>substitui</b> aquele tipo de dado naquele mês (igual ao vigia de pasta).</p>
+      <div id="importDrop" class="import-drop" tabindex="0">
+        <div style="font-size:30px;">📥</div>
+        <div><b>Arraste os arquivos .xlsx aqui</b> ou clique para escolher</div>
+        <div class="muted" style="margin-top:4px;">Pode soltar vários de uma vez.</div>
+        <input type="file" id="importFileInput" accept=".xlsx" multiple style="display:none;">
+      </div>
+      <div class="table-scroll" id="importList" style="margin-top:16px;"></div>
+      <div id="importActions" style="display:none;gap:10px;margin-top:12px;flex-wrap:wrap;">
+        <button type="button" id="btnImportEnviar" class="pill-btn" style="background:var(--blue);color:#fff;">Enviar para o painel</button>
+        <button type="button" id="btnImportLimpar" class="pill-btn">Limpar lista</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="border:none;margin:0 0 4px;padding:0;">Registro</h2>
+      <div id="importLog" class="import-log"></div>
+      <p class="muted" style="margin-top:8px;">Dica: o departamento exige o mês no começo do nome do arquivo (ex.: <b>2026-12 saldos.xlsx</b>); se não tiver, o painel pede o mês. O vigia de pasta continua funcionando em paralelo, se você quiser manter os dois caminhos.</p>
+    </section>
+
   </div>
 
 </main>
@@ -2079,7 +2199,8 @@ function renderAll(){
     ['seletor fidelidade (12 meses)', renderFidAnchorMonthSelect],
     ['dizimistas fiéis (Fidelidade)', renderDizimistasFidelidade],
     ['seletor de período (prestação de contas)', renderPcPeriodSelects],
-    ['prestação de contas', renderPcAll]
+    ['prestação de contas', renderPcAll],
+    ['análises', renderAnalises]
   ];
   steps.forEach(([label,fn])=>{ try{ fn(); }catch(err){ console.error(label, err); } });
 }
@@ -2224,6 +2345,1065 @@ document.getElementById('authForm').addEventListener('submit', async (e)=>{
     btn.disabled = false; btn.textContent = 'Entrar';
   }
 });
+
+/* ===== Leitores dos arquivos do ACMS (porte de etl/parse.js para o navegador) ===== */
+const ACMSParse = (function(){
+
+function round2(n) { return Math.round(n * 100) / 100; }
+
+function isDepartmentSheet(header) {
+  return header.includes("DEPARTMENT CODE") && header.includes("Nome");
+}
+function isTreasurySheet(header) {
+  return header.includes("Dados de Grupo") && header.includes("Nome da Categoria");
+}
+function isDespesasSheet(header) {
+  return header.includes("Tipo de Despesa") && header.includes("Conferidas");
+}
+function isFidelidadeSheet(header) {
+  return header.includes("DONOR PERSON ID") && header.includes("IS FAMILY GIVING");
+}
+function is7MeSheet(header) {
+  return header.includes("Nome dizimista e ofertante") && header.includes("PAYMENT TYPE NAME");
+}
+function isFidelidadeIgrejaSheet(header) {
+  return header.includes("MEMBER NAME") && header.includes("OCCUPATION NAME");
+}
+function monthKeyFromFilename(name) {
+  const m = name.match(/^(\d{4})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}` : null;
+}
+// Chave de identidade entre bases que não compartilham um ID (ex.: 7Me só tem nome).
+// Minúsculas, sem acento, espaços colapsados — não é infalível (duas pessoas com nome
+// igual contam como uma só), mas é o melhor que dá pra fazer sem um código em comum.
+function normalizeName(s) {
+  return String(s || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+function detectFileType(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const header = XLSX.utils.sheet_to_json(ws, { header: 1 })[0] || [];
+  if (isDepartmentSheet(header)) return "department";
+  if (isTreasurySheet(header)) return "treasury";
+  if (isDespesasSheet(header)) return "despesas";
+  if (isFidelidadeSheet(header)) return "fidelidade";
+  if (is7MeSheet(header)) return "7me";
+  if (isFidelidadeIgrejaSheet(header)) return "fidelidade_igreja";
+  return null;
+}
+
+function parseDepartmentFile(wb, filename) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  const header = rows[0];
+  if (!isDepartmentSheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+  const monthKey = monthKeyFromFilename(filename);
+  if (!monthKey) return { error: `Não consegui identificar o mês pelo nome "${filename}" (esperado AAAA-MM no início).` };
+
+  const departments = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+    const nome = row[idx["Nome"]];
+    if (!nome) continue;
+    departments.push({
+      nome,
+      orcamento: Number(row[idx["Orçamento"]]) || 0,
+      ofertaDireta: Number(row[idx["Oferta Direta"]]) || 0,
+      ofertaDistribuida: Number(row[idx["Oferta Distribuída"]]) || 0,
+      despesas: Number(row[idx["Despesas"]]) || 0,
+      adiantamento: Number(row[idx["Adiantamento"]]) || 0,
+      // Transferências entre departamentos (colunas novas do ACMS) — só exibição,
+      // não entram no cálculo: o Saldo Final abaixo já vem pronto do ACMS.
+      transfSaida: Number(row[idx["Transf. Saída"]]) || 0,
+      transfEntrada: Number(row[idx["Transf. Entrada"]]) || 0,
+      estorno: Number(row[idx["Estorno"]]) || 0,
+      depositosIdentificados: Number(row[idx["Depósitos Identificados"]]) || 0,
+      saldoInicial: Number(row[idx["Saldo Inicial"]]) || 0,
+      saldoFinal: Number(row[idx["Saldo Final"]]) || 0,
+    });
+  }
+  return { monthKey, departments, source: "ACMS (departamento)" };
+}
+
+function parseTreasuryFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  const header = rows[0];
+  if (!isTreasurySheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+  let monthKey = null;
+  const categoriaRows = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+    const periodo = row[idx["Período"]];
+    if (periodo === "Total" || !periodo) continue;
+    if (!monthKey) {
+      const m = String(periodo).match(/(\d{4})\s*\/\s*(\d{2})/);
+      if (m) monthKey = `${m[1]}-${m[2]}`;
+    }
+    categoriaRows.push({
+      codigo: String(row[idx["Código de Categoria"]]),
+      nome: row[idx["Nome da Categoria"]],
+      grupo: row[idx["Dados de Grupo"]],
+      valor: round2(Number(row[idx["Valor Total"]]) || 0),
+      igrejaLocal: round2(Number(row[idx["Igreja Local"]]) || 0),
+      sete7me: round2(Number(row[idx["ONLINE VALUE"]]) || 0),
+    });
+  }
+  return { monthKey, categoriaRows };
+}
+
+function suggestClassification(nome, grupo) {
+  if (grupo === 1) {
+    const n = (nome || "").toLowerCase();
+    if (n.includes("dízimo") || n.includes("dizimo")) return "excluir";
+    if (n.includes("missão") || n.includes("missao") || n.includes("missionári")) return "excluir";
+    if (n.includes("empréstimo") || n.includes("emprestimo")) return "excluir";
+    return "entrada";
+  }
+  return grupo === 2 ? "saida" : "excluir";
+}
+
+function parseDespesasFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  const header = rows[0];
+  if (!isDespesasSheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+
+  // Uma linha por lançamento de despesa; a data de cada linha é que diz o mês
+  // (o arquivo pode ter vários meses juntos, ex.: um export acumulado do ano todo).
+  // Também agrupamos por categoria (código próprio do extrato de despesas --
+  // sistema de códigos diferente do resumo financeiro, não misturar os dois).
+  const byMonth = {}; // monthKey -> { total, count, categorias: {...}, lancamentos: [...] }
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+    const dataStr = row[idx["Data"]];
+    if (!dataStr) continue;
+    const m = String(dataStr).match(/^(\d{2})\/(\d{2})\/(\d{4})/); // DD/MM/AAAA
+    if (!m) continue;
+    const monthKey = `${m[3]}-${m[2]}`;
+    const valor = Number(row[idx["Valor"]]) || 0;
+    const codigo = String(row[idx["Código de Categoria"]]);
+    const nome = row[idx["Nome da Categoria"]];
+
+    if (!byMonth[monthKey]) byMonth[monthKey] = { total: 0, count: 0, categorias: {}, lancamentos: [] };
+    byMonth[monthKey].total += valor;
+    byMonth[monthKey].count += 1;
+    if (!byMonth[monthKey].categorias[codigo]) byMonth[monthKey].categorias[codigo] = { codigo, nome, valor: 0, count: 0 };
+    byMonth[monthKey].categorias[codigo].valor += valor;
+    byMonth[monthKey].categorias[codigo].count += 1;
+    byMonth[monthKey].lancamentos.push({
+      data: dataStr,
+      dataDoEvento: row[idx["Data do Evento"]] || "",
+      departamento: row[idx["Departamento da Igreja"]] || "",
+      codigoCategoria: codigo,
+      categoria: nome,
+      descricao: row[idx["Descrição"]] || "",
+      tipoDespesa: row[idx["Tipo de Despesa"]] || "",
+      numero: String(row[idx["Número"]] ?? ""),
+      empresa: row[idx["Empresa"]] || "",
+      nomeUsuario: row[idx["Nome do usuário"]] || "",
+      valor: round2(valor),
+    });
+  }
+  Object.keys(byMonth).forEach((k) => {
+    byMonth[k].total = round2(byMonth[k].total);
+    byMonth[k].categorias = Object.values(byMonth[k].categorias).map((c) => ({ ...c, valor: round2(c.valor) }));
+  });
+  return byMonth;
+}
+
+function parseFidelidadeFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  const header = rows[0];
+  if (!isFidelidadeSheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+
+  // Por mês: quem deu Dízimo entra em dizimistas; quem deu qualquer outra
+  // categoria (oferta) entra em ofertantes. Uma pessoa pode contar nos dois
+  // grupos no mesmo mês. Usamos Set de "Código Pessoa" para nunca contar a
+  // mesma pessoa duas vezes, mesmo com vários lançamentos no mês.
+  const byMonth = {}; // monthKey -> { dizimistas:Set, ofertantes:Set, totalDizimo, totalOferta, categorias:{codigo:{codigo,nome,valor}}, dizimistasInfo:Map(codigo->{...}), ofertantesInfo:Map(codigo->{...}) }
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+    const dataStr = row[idx["Data"]];
+    if (!dataStr) continue;
+    const m = String(dataStr).match(/^(\d{2})\/(\d{2})\/(\d{4})/); // DD/MM/AAAA
+    if (!m) continue;
+    const monthKey = `${m[3]}-${m[2]}`;
+    const isoDate = `${m[3]}-${m[2]}-${m[1]}`; // AAAA-MM-DD, ordenável como texto
+    const pessoa = row[idx["Código Pessoa"]];
+    const nomeCompleto = row[idx["Nome Completo"]];
+    const codigo = String(row[idx["Código de Categoria"]]);
+    const categoria = row[idx["Nome da Categoria"]];
+    const valor = Number(row[idx["Valor"]]) || 0;
+
+    if (!byMonth[monthKey]) byMonth[monthKey] = { dizimistas: new Set(), ofertantes: new Set(), totalDizimo: 0, totalOferta: 0, categorias: {}, dizimistasInfo: new Map(), ofertantesInfo: new Map() };
+    const m2 = byMonth[monthKey];
+    if (categoria === "Dízimo") {
+      m2.dizimistas.add(pessoa);
+      m2.totalDizimo += valor;
+      if (!m2.dizimistasInfo.has(pessoa)) m2.dizimistasInfo.set(pessoa, { codigo: pessoa, nome: nomeCompleto, valor: 0, primeiraData: isoDate, ultimaData: isoDate, lancamentos: [] });
+      const info = m2.dizimistasInfo.get(pessoa);
+      info.valor += valor;
+      info.lancamentos.push({ data: isoDate, valor: round2(valor) });
+      if (isoDate < info.primeiraData) info.primeiraData = isoDate;
+      if (isoDate > info.ultimaData) info.ultimaData = isoDate;
+    } else {
+      // Oferta (qualquer categoria que não seja Dízimo) — mesma lógica do dizimista,
+      // mas separada: uma pessoa pode ser dizimista e ofertante no mesmo mês, cada
+      // lista rastreia sua própria fidelidade (pensado para a página de Prestação
+      // de Contas, faixas "8 a 12 / 1 a 7 / zero").
+      m2.ofertantes.add(pessoa);
+      m2.totalOferta += valor;
+      if (!m2.ofertantesInfo.has(pessoa)) m2.ofertantesInfo.set(pessoa, { codigo: pessoa, nome: nomeCompleto, valor: 0, primeiraData: isoDate, ultimaData: isoDate, lancamentos: [] });
+      const infoO = m2.ofertantesInfo.get(pessoa);
+      infoO.valor += valor;
+      infoO.lancamentos.push({ data: isoDate, valor: round2(valor), categoria });
+      if (isoDate < infoO.primeiraData) infoO.primeiraData = isoDate;
+      if (isoDate > infoO.ultimaData) infoO.ultimaData = isoDate;
+    }
+    if (!m2.categorias[codigo]) m2.categorias[codigo] = { codigo, nome: categoria, valor: 0 };
+    m2.categorias[codigo].valor += valor;
+  }
+
+  const result = {};
+  Object.keys(byMonth).forEach((k) => {
+    const m2 = byMonth[k];
+    const countDizimistas = m2.dizimistas.size;
+    const countOfertantes = m2.ofertantes.size;
+    result[k] = {
+      countDizimistas,
+      countOfertantes,
+      totalDizimo: round2(m2.totalDizimo),
+      totalOferta: round2(m2.totalOferta),
+      mediaDizimo: countDizimistas ? round2(m2.totalDizimo / countDizimistas) : 0,
+      mediaOferta: countOfertantes ? round2(m2.totalOferta / countOfertantes) : 0,
+      categorias: Object.values(m2.categorias).map((c) => ({ ...c, valor: round2(c.valor) })),
+      // Lista individual de quem deu Dízimo nesse mês (pra cruzar com 7Me e rastrear fidelidade por pessoa).
+      dizimistasList: Array.from(m2.dizimistasInfo.values()).map((d) => ({ ...d, valor: round2(d.valor) })),
+      // Idem para quem deu Oferta (qualquer categoria != Dízimo) nesse mês — usado
+      // na página Prestação de Contas (faixas de fidelidade de Pacto/Ofertas).
+      ofertantesList: Array.from(m2.ofertantesInfo.values()).map((d) => ({ ...d, valor: round2(d.valor) })),
+    };
+  });
+  return result;
+}
+
+// Extrato de pagamentos digitais (7Me/PIX). Só olhamos lançamentos SEM departamento
+// específico (DEPARTMENT CODE === 0) — esses são os candidatos a Dízimo (o que tem
+// departamento é sempre "Oferta Departamentos", nunca dízimo). O arquivo não tem um
+// código único de pessoa (só o nome), então usamos normalizeName() como chave —
+// risco conhecido: duas pessoas com nome idêntico contam como uma só.
+function parse7MeFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  const header = rows[0];
+  if (!is7MeSheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+
+  const byMonth = {}; // monthKey -> Map(nomeNormalizado -> {nome, valor})
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+    const dataStr = row[idx["Data"]];
+    if (!dataStr) continue;
+    const m = String(dataStr).match(/^(\d{2})\/(\d{2})\/(\d{4})/); // DD/MM/AAAA
+    if (!m) continue;
+    const deptCode = Number(row[idx["DEPARTMENT CODE"]]) || 0;
+    if (deptCode !== 0) continue; // tinha departamento específico -> não é dízimo
+    const nome = row[idx["Nome dizimista e ofertante"]];
+    if (!nome) continue;
+    const monthKey = `${m[3]}-${m[2]}`;
+    const valor = Number(row[idx["Valor"]]) || 0;
+    const key = normalizeName(nome);
+
+    if (!byMonth[monthKey]) byMonth[monthKey] = new Map();
+    if (!byMonth[monthKey].has(key)) byMonth[monthKey].set(key, { nome, valor: 0 });
+    byMonth[monthKey].get(key).valor += valor;
+  }
+
+  const result = {};
+  Object.keys(byMonth).forEach((k) => {
+    result[k] = Array.from(byMonth[k].values()).map((d) => ({ ...d, valor: round2(d.valor) }));
+  });
+  return result;
+}
+
+// "Fidelidade - Fidelidade da Igreja": um registro por membro da igreja, com
+// profissão (OCCUPATION NAME) e idade. Não é um extrato por mês — é uma foto atual
+// da congregação — então devolvemos um mapa único (não por mês), usando o nome
+// normalizado como chave pra depois juntar com a tabela de Fidelidade dos Dizimistas
+// (as duas bases só têm o nome em comum, sem um código de pessoa compartilhado).
+function parseFidelidadeIgrejaFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+  const header = rows[0];
+  if (!isFidelidadeIgrejaSheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+
+  const pessoas = {};
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+    const nome = row[idx["MEMBER NAME"]];
+    if (!nome) continue;
+    const cargo = row[idx["OCCUPATION NAME"]];
+    const idadeRaw = row[idx["Idade"]];
+    const idade = idadeRaw === null || idadeRaw === undefined || idadeRaw === "" ? null : Number(idadeRaw);
+    pessoas[normalizeName(nome)] = {
+      nome,
+      cargo: cargo || "",
+      idade: Number.isFinite(idade) ? idade : null,
+    };
+  }
+  return pessoas;
+}
+
+
+  return { detectFileType, parseDepartmentFile, parseTreasuryFile, parseDespesasFile, parseFidelidadeFile, parse7MeFile, parseFidelidadeIgrejaFile, monthKeyFromFilename };
+})();
+
+/* ===================== Importar arquivos do ACMS pelo portal ===================== */
+// Substitui (ou complementa) a pasta vigiada: o arquivo é lido AQUI no navegador
+// (mesma lógica do etl/parse.js) e gravado no Supabase com a sessão do usuário logado.
+const IMPORT_TYPE_LABEL = {
+  department: 'Saldos por Departamento',
+  treasury: 'Resumo Financeiro (categorias)',
+  despesas: 'Despesas (extrato)',
+  fidelidade: 'Fidelidade — Dizimistas e Ofertantes',
+  '7me': 'Dízimos e Ofertas 7Me',
+  fidelidade_igreja: 'Fidelidade da Igreja (cargo/idade)'
+};
+let importItems = [];
+let importSeq = 0;
+let importBusy = false;
+let xlsxLoadPromise = null;
+
+function loadXlsxLib(){
+  if(window.XLSX) return Promise.resolve();
+  if(!xlsxLoadPromise){
+    xlsxLoadPromise = new Promise((resolve, reject)=>{
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      s.onload = resolve;
+      s.onerror = ()=>{ xlsxLoadPromise = null; reject(new Error('Não consegui carregar o leitor de Excel (verifique a internet e tente de novo).')); };
+      document.head.appendChild(s);
+    });
+  }
+  return xlsxLoadPromise;
+}
+
+function importLog(msg, cls){
+  const el = document.getElementById('importLog');
+  const line = document.createElement('div');
+  if(cls) line.className = cls;
+  line.textContent = '[' + new Date().toLocaleTimeString('pt-BR') + '] ' + msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+async function importAddFiles(fileList){
+  const files = Array.from(fileList||[]);
+  if(!files.length) return;
+  try{ await loadXlsxLib(); }
+  catch(err){ importLog('❌ ' + err.message, 'var-down'); return; }
+  for(const file of files){
+    const item = { id: ++importSeq, name: file.name, type: null, status: 'lendo', months: [], info: '', error: '', monthOverride: '', parsed: null };
+    importItems.push(item);
+    if(!file.name.toLowerCase().endsWith('.xlsx')){ item.status = 'erro'; item.error = 'Só aceito arquivos .xlsx exportados do ACMS.'; continue; }
+    try{
+      const buf = await file.arrayBuffer();
+      item.wb = XLSX.read(buf, { type: 'array' });
+      item.type = ACMSParse.detectFileType(item.wb);
+      if(!item.type){ item.status = 'erro'; item.error = 'Formato não reconhecido (não parece ser nenhum dos 6 relatórios do ACMS).'; continue; }
+      importParseItem(item);
+    }catch(err){
+      item.status = 'erro'; item.error = 'Não consegui abrir o arquivo: ' + err.message;
+    }
+  }
+  renderImportList();
+}
+
+// Lê o conteúdo e monta o resumo (sem gravar nada ainda).
+function importParseItem(item){
+  item.error = ''; item.months = []; item.info = ''; item.parsed = null;
+  const t = item.type;
+  if(t === 'department'){
+    const mk = item.monthOverride || ACMSParse.monthKeyFromFilename(item.name);
+    if(!mk){ item.status = 'precisa-mes'; item.error = 'O nome do arquivo não começa com AAAA-MM — escolha o mês abaixo.'; return; }
+    const p = ACMSParse.parseDepartmentFile(item.wb, mk + '.xlsx');
+    if(!p || p.error){ item.status = 'erro'; item.error = (p && p.error) || 'Falha ao ler.'; return; }
+    item.parsed = p; item.months = [p.monthKey]; item.info = p.departments.length + ' departamentos';
+  } else if(t === 'treasury'){
+    const p = ACMSParse.parseTreasuryFile(item.wb);
+    if(!p || !p.monthKey){ item.status = 'erro'; item.error = 'Não consegui identificar o mês dentro do arquivo.'; return; }
+    item.parsed = p; item.months = [p.monthKey]; item.info = p.categoriaRows.length + ' categorias';
+  } else if(t === 'despesas'){
+    const p = ACMSParse.parseDespesasFile(item.wb);
+    if(!p || !Object.keys(p).length){ item.status = 'erro'; item.error = 'Nenhum lançamento com data válida.'; return; }
+    item.parsed = p; item.months = Object.keys(p).sort();
+    item.info = sum(item.months.map(k=>p[k].count))+' lançamentos · '+brl(round2(sum(item.months.map(k=>p[k].total))))+' no total';
+  } else if(t === 'fidelidade'){
+    const p = ACMSParse.parseFidelidadeFile(item.wb);
+    if(!p || !Object.keys(p).length){ item.status = 'erro'; item.error = 'Nenhum lançamento com data válida.'; return; }
+    item.parsed = p; item.months = Object.keys(p).sort();
+    const ult = item.months[item.months.length-1]; item.info = 'último mês ('+monthLabel(ult)+'): '+p[ult].countDizimistas+' dizimistas · '+p[ult].countOfertantes+' ofertantes';
+  } else if(t === '7me'){
+    const p = ACMSParse.parse7MeFile(item.wb);
+    if(!p || !Object.keys(p).length){ item.status = 'erro'; item.error = 'Nenhum lançamento sem departamento específico.'; return; }
+    item.parsed = p; item.months = Object.keys(p).sort(); item.info = item.months.length + ' meses';
+  } else if(t === 'fidelidade_igreja'){
+    const p = ACMSParse.parseFidelidadeIgrejaFile(item.wb);
+    if(!p || !Object.keys(p).length){ item.status = 'erro'; item.error = 'Nenhuma pessoa válida.'; return; }
+    item.parsed = p; item.info = Object.keys(p).length + ' pessoas (cargo/idade)';
+  }
+  item.status = 'pronto';
+}
+
+function importMesesTexto(months){
+  if(!months.length) return '—';
+  if(months.length<=4) return months.map(monthLabel).join(', ');
+  return monthLabel(months[0])+' … '+monthLabel(months[months.length-1])+' ('+months.length+' meses)';
+}
+
+function importSubstituiTexto(item){
+  // avisa quando o mês já tem esse tipo de dado (o envio substitui a seção)
+  const campo = { department:'departments', treasury:'categoriaRows', despesas:'despesasLancamentos', fidelidade:'doadores', '7me':'dizimistas7me' }[item.type];
+  if(!campo) return item.type==='fidelidade_igreja' ? 'mescla com o cadastro atual' : '';
+  const ja = item.months.filter(k=>state[k] && state[k][campo] && (Array.isArray(state[k][campo]) ? state[k][campo].length : true));
+  if(!ja.length) return 'novo';
+  return ja.length===item.months.length ? 'substitui '+importMesesTexto(ja) : 'substitui '+ja.length+' de '+item.months.length+' meses, o resto é novo';
+}
+
+function renderImportList(){
+  const wrap = document.getElementById('importList');
+  const actions = document.getElementById('importActions');
+  if(!importItems.length){ wrap.innerHTML = '<p class="muted">Nenhum arquivo na lista ainda.</p>'; actions.style.display = 'none'; return; }
+  actions.style.display = 'flex';
+  let html = '<table><thead><tr><th style="text-align:left;">Arquivo</th><th style="text-align:left;">Tipo detectado</th><th style="text-align:left;">Meses</th><th style="text-align:left;">Conteúdo</th><th style="text-align:left;">Situação</th><th></th></tr></thead><tbody>';
+  importItems.forEach((it,i)=>{
+    let st;
+    if(it.status==='pronto') st = '<span class="var-up">Pronto</span> <span class="muted">('+escapeHtml(importSubstituiTexto(it))+')</span>';
+    else if(it.status==='enviado') st = '<span class="var-up">✓ Enviado</span>';
+    else if(it.status==='enviando') st = 'Enviando…';
+    else if(it.status==='precisa-mes') st = '<span class="orange-txt">'+escapeHtml(it.error)+'</span><br><input type="month" data-imp-month="'+it.id+'" style="margin-top:4px;">';
+    else st = '<span class="var-down">'+escapeHtml(it.error||'Erro')+'</span>';
+    if(it.status==='enviado' && it.note) st += '<br><span class="muted">'+escapeHtml(it.note)+'</span>';
+    html += '<tr'+(i%2?' style="background:#F2F4F6;"':'')+'>'
+      + '<td style="text-align:left;">'+escapeHtml(it.name)+'</td>'
+      + '<td style="text-align:left;">'+(it.type?escapeHtml(IMPORT_TYPE_LABEL[it.type]):'—')+'</td>'
+      + '<td style="text-align:left;">'+importMesesTexto(it.months)+'</td>'
+      + '<td style="text-align:left;font-size:12px;">'+escapeHtml(it.info||'—')+'</td>'
+      + '<td style="text-align:left;">'+st+'</td>'
+      + '<td><button type="button" class="pill-btn" data-imp-del="'+it.id+'" style="padding:4px 10px;">✕</button></td></tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('[data-imp-del]').forEach(b=>b.addEventListener('click', ()=>{
+    if(importBusy) return;
+    importItems = importItems.filter(x=>String(x.id)!==b.getAttribute('data-imp-del'));
+    renderImportList();
+  }));
+  wrap.querySelectorAll('[data-imp-month]').forEach(inp=>inp.addEventListener('change', ()=>{
+    const it = importItems.find(x=>String(x.id)===inp.getAttribute('data-imp-month'));
+    if(it && inp.value){ it.monthOverride = inp.value; importParseItem(it); renderImportList(); }
+  }));
+  const prontos = importItems.filter(i=>i.status==='pronto').length;
+  const btn = document.getElementById('btnImportEnviar');
+  btn.disabled = importBusy || !prontos;
+  btn.textContent = prontos ? ('Enviar ' + prontos + ' arquivo' + (prontos>1?'s':'') + ' para o painel') : 'Enviar para o painel';
+}
+
+async function importGetMonthRow(k){
+  const r = await sbFetch('monthly_data?select=data&month_key=eq.' + encodeURIComponent(k));
+  return (r && r[0] && r[0].data) ? r[0].data : {};
+}
+async function importSaveMonthRow(k, obj){
+  await sbFetch('monthly_data?on_conflict=month_key', {
+    method: 'POST',
+    headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({ month_key: k, data: obj, updated_at: new Date().toISOString() })
+  });
+}
+
+async function importSendItem(item){
+  const t = item.type, p = item.parsed;
+  const notes = [];
+  if(t === 'department'){
+    const ex = await importGetMonthRow(p.monthKey);
+    ex.departments = p.departments; ex.deptSource = p.source;
+    await importSaveMonthRow(p.monthKey, ex);
+  } else if(t === 'treasury'){
+    // categorias novas entram no cadastro; a classificação (Entrada/Saída/Excluir) fica
+    // com a sugestão automática até você confirmar no painel (selo "⚙ automático").
+    let changed = false;
+    p.categoriaRows.forEach(r=>{
+      if(!categoryRegistry[r.codigo]){ categoryRegistry[r.codigo] = { codigo:r.codigo, nome:r.nome, grupoOriginal:r.grupo }; changed = true; }
+    });
+    if(changed){
+      await sbFetch('app_settings?id=eq.1', { method:'PATCH', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({ category_registry: categoryRegistry, updated_at: new Date().toISOString() }) });
+    }
+    let e=0, s=0;
+    p.categoriaRows.forEach(r=>{
+      const cls = categoryFilters[r.codigo] || suggestClassification(r.nome, r.grupo);
+      const pct = categoryPercentages[r.codigo] ?? 100;
+      if(cls==='entrada') e += r.valor*(pct/100); else if(cls==='saida') s += r.valor;
+    });
+    const ex = await importGetMonthRow(p.monthKey);
+    ex.categoriaRows = p.categoriaRows; ex.entrada = round2(e); ex.saida = round2(s);
+    ex.source = 'ACMS (resumo tesouraria, categorias filtradas)';
+    await importSaveMonthRow(p.monthKey, ex);
+    if(ex.despesasConferencia !== undefined){
+      const diff = round2(ex.saida - ex.despesasConferencia);
+      notes.push(Math.abs(diff)<0.05 ? 'Saídas conferem com o extrato de despesas.' : '⚠ Saídas diferem do extrato de despesas em ' + brl(Math.abs(diff)) + '.');
+    }
+    const novas = p.categoriaRows.filter(r=>categoryFilters[r.codigo]===undefined).length;
+    if(novas) notes.push(novas + ' categoria(s) ainda sem classificação manual (veja o selo ⚙ na aba Entradas x Saídas).');
+  } else if(t === 'despesas'){
+    let conferem = 0; const difs = [];
+    for(const k of item.months){
+      const { total, count, categorias, lancamentos } = p[k];
+      const ex = await importGetMonthRow(k);
+      ex.despesasConferencia = total; ex.despesasConferenciaCount = count;
+      ex.despesasCategorias = categorias; ex.despesasLancamentos = lancamentos;
+      await importSaveMonthRow(k, ex);
+      if(ex.saida !== undefined){
+        const diff = round2(ex.saida - total);
+        if(Math.abs(diff)<0.05) conferem++; else difs.push(monthLabel(k)+' ('+brl(Math.abs(diff))+')');
+      }
+    }
+    if(conferem) notes.push(conferem+' mês(es) conferem com o resumo financeiro.');
+    if(difs.length) notes.push('⚠ Diferem do resumo financeiro: '+difs.join(', ')+'.');
+  } else if(t === 'fidelidade'){
+    for(const k of item.months){
+      const ex = await importGetMonthRow(k);
+      ex.doadores = p[k];
+      await importSaveMonthRow(k, ex);
+    }
+  } else if(t === '7me'){
+    for(const k of item.months){
+      const ex = await importGetMonthRow(k);
+      ex.dizimistas7me = p[k];
+      await importSaveMonthRow(k, ex);
+    }
+  } else if(t === 'fidelidade_igreja'){
+    const r = await sbFetch('app_settings?select=fidelidade_pessoas&id=eq.1');
+    const atual = (r && r[0] && r[0].fidelidade_pessoas) || {};
+    await sbFetch('app_settings?id=eq.1', { method:'PATCH', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({ fidelidade_pessoas: { ...atual, ...p }, updated_at: new Date().toISOString() }) });
+  }
+  item.note = notes.join(' ');
+}
+
+async function importSendAll(){
+  if(importBusy) return;
+  importBusy = true;
+  const fila = importItems.filter(i=>i.status==='pronto');
+  // ordem importa: resumo/departamentos antes de despesas/fidelidade não é obrigatório,
+  // mas serializamos tudo (um arquivo por vez) pra dois arquivos do mesmo mês não se sobrescreverem.
+  renderImportList();
+  let ok = 0;
+  for(const it of fila){
+    it.status = 'enviando'; renderImportList();
+    try{
+      await importSendItem(it);
+      it.status = 'enviado'; ok++;
+      importLog('✓ ' + it.name + ' — ' + IMPORT_TYPE_LABEL[it.type] + (it.months.length?(' ('+importMesesTexto(it.months)+')'):'') + (it.note?(' — '+it.note):''), 'var-up');
+    }catch(err){
+      it.status = 'erro'; it.error = 'Falha ao enviar: ' + err.message;
+      importLog('❌ ' + it.name + ': ' + err.message, 'var-down');
+    }
+    delete it.wb; // libera memória do arquivo já enviado
+    renderImportList();
+  }
+  importBusy = false;
+  renderImportList();
+  if(ok){
+    importLog('Atualizando o painel com os dados novos…');
+    try{ await refresh(); importLog('✓ Painel atualizado.', 'var-up'); }catch(e){}
+  }
+}
+
+(function wireImport(){
+  const drop = document.getElementById('importDrop');
+  const input = document.getElementById('importFileInput');
+  drop.addEventListener('click', ()=>input.click());
+  input.addEventListener('change', ()=>{ importAddFiles(input.files); input.value=''; });
+  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e=>importAddFiles(e.dataTransfer.files));
+  document.getElementById('btnImportEnviar').addEventListener('click', importSendAll);
+  document.getElementById('btnImportLimpar').addEventListener('click', ()=>{ if(importBusy) return; importItems = []; renderImportList(); });
+  renderImportList();
+})();
+
+/* ===================== ANÁLISES — leitura inteligente dos dados já carregados ===================== */
+// Tudo aqui é calculado no navegador a partir de `state` (nada novo é gravado no banco).
+const AN_SEG_ORDER = ['Fiel','Regular','Esporádico','Parou'];
+
+function anMonths(){
+  const keys = getSortedMonthKeys();
+  const de = document.getElementById('anDeSelect').value;
+  const ate = document.getElementById('anAteSelect').value;
+  if(!de || !ate) return [];
+  return keys.filter(k=>k>=de && k<=ate);
+}
+
+function renderAnSelects(){
+  const keys = getSortedMonthKeys();
+  const deSel = document.getElementById('anDeSelect'), ateSel = document.getElementById('anAteSelect');
+  const prevDe = deSel.value, prevAte = ateSel.value;
+  const opts = keys.map(k=>'<option value="'+k+'">'+monthLabel(k)+'</option>').join('');
+  deSel.innerHTML = opts; ateSel.innerHTML = opts;
+  if(!keys.length) return;
+  // padrão: até o último mês com extrato de despesas (o mês corrente costuma estar incompleto), 12 meses pra trás
+  const comDesp = keys.filter(k=>(state[k].despesasLancamentos||[]).length);
+  const ateDef = comDesp.length ? comDesp[comDesp.length-1] : keys[keys.length-1];
+  const ateIdx = keys.indexOf(ateDef);
+  ateSel.value = keys.includes(prevAte) ? prevAte : ateDef;
+  const idxAte = keys.indexOf(ateSel.value);
+  deSel.value = keys.includes(prevDe) ? prevDe : keys[Math.max(0, idxAte-11)];
+  if(deSel.value > ateSel.value) deSel.value = ateSel.value;
+  const sub = document.getElementById('anSubtitulo');
+  const ms = anMonths();
+  sub.textContent = ms.length ? ('Período analisado: '+monthLabel(ms[0])+' a '+monthLabel(ms[ms.length-1])+' ('+ms.length+' meses). Todas as seções abaixo seguem este período.') : '';
+}
+
+/* ---------- 1. Natureza das entradas (100% / parcial / repasse / subvenção) ---------- */
+function anNaturezaCat(cod, nome, grupo){
+  const n = normalizeName(nome);
+  const cls = categoryFilters[cod] || suggestClassification(nome, grupo);
+  const pct = categoryPercentages[cod] ?? 100;
+  if(n.includes('subvenc')) return { key:'subvencao', label:'Subvenção', pct:null, cls };
+  if(n.includes('rendiment')) return { key:'rendimento', label:'Rendimentos', pct: cls==='entrada'?pct:0, cls };
+  if(cls==='entrada'){
+    if(pct>=100) return { key:'integral', label:'Fica 100% na igreja', pct:100, cls };
+    if(pct>0) return { key:'parcial', label:'Fica parcialmente ('+String(pct).replace('.',',')+'%)', pct, cls };
+    return { key:'repasse', label:'Repasse integral (0% fica)', pct:0, cls };
+  }
+  return { key:'repasse', label:'Repasse / fora do caixa local', pct:0, cls };
+}
+const AN_NAT_COLORS = { integral:COLORS.green, parcial:COLORS.lightblue, rendimento:COLORS.blue, subvencao:COLORS.orange, repasse:'#B7C0C9' };
+const AN_NAT_NAMES = { integral:'Fica 100%', parcial:'Fica (parcial)', rendimento:'Rendimentos', subvencao:'Subvenção', repasse:'Repassado / fora do caixa local' };
+
+function anNaturezaRows(months){
+  const by = new Map();
+  months.forEach(k=>{
+    (state[k].categoriaRows||[]).filter(r=>r.grupo===1).forEach(r=>{
+      if(!by.has(r.codigo)) by.set(r.codigo, { codigo:r.codigo, nome:r.nome, grupo:r.grupo, bruto:0, meses:0, porMes:{} });
+      const o = by.get(r.codigo); o.nome = r.nome; o.bruto += r.valor; if(r.valor) o.meses++;
+      o.porMes[k] = (o.porMes[k]||0) + r.valor;
+    });
+  });
+  return Array.from(by.values()).filter(o=>Math.abs(o.bruto)>0.004).map(o=>{
+    const nat = anNaturezaCat(o.codigo, o.nome, o.grupo);
+    const fica = nat.key==='subvencao' ? null : round2(o.bruto*((nat.pct||0)/100));
+    return { ...o, bruto:round2(o.bruto), natKey:nat.key, natLabel:nat.label, pct:nat.pct, fica, repassado: fica==null?null:round2(o.bruto-fica) };
+  });
+}
+
+let anNatSort = { key:'bruto', dir:'desc', onChange:()=>renderAnNatureza() };
+let anIncDizimo = false;
+function renderAnNatureza(){
+  const months = anMonths();
+  const rows = anNaturezaRows(months).filter(r=>anIncDizimo || normalizeName(r.nome)!=='dizimo');
+  const kp = document.getElementById('anNatKpis');
+  if(!rows.length){ kp.innerHTML = '<p class="muted">Sem resumo financeiro no período.</p>'; document.getElementById('anNatWrap').innerHTML=''; destroyChart('anNat','chartAnNat'); return; }
+  const tot = k=>round2(sum(rows.filter(r=>r.natKey===k).map(r=>r.bruto)));
+  const totFica = round2(sum(rows.map(r=>r.fica||0)));
+  const totBruto = round2(sum(rows.filter(r=>r.natKey!=='subvencao').map(r=>r.bruto)));
+  kp.innerHTML = [
+    despesaKpiCard('Arrecadado (bruto, sem subvenção)', totBruto, 'blue', brl),
+    despesaKpiCard('Fica na igreja', totFica, 'green', brl),
+    despesaKpiCard('Repassado / Associação', round2(totBruto-totFica), 'orange', brl),
+    despesaKpiCard('Subvenções recebidas', tot('subvencao'), tot('subvencao')?'purple':'blue', brl)
+  ].join('');
+  // gráfico mensal empilhado
+  const series = ['integral','parcial','rendimento','subvencao','repasse'];
+  const monthVal = (k,key)=>round2(sum(rows.filter(r=>r.natKey===key).map(r=>{
+    const v = r.porMes[k]||0;
+    return (key==='integral'||key==='subvencao') ? v : v*((r.pct||0)/100);
+  })));
+  // "repassado" total do mês = parte repassada dos parciais + tudo que é repasse (0%)
+  const monthRepasse = k=>round2(sum(rows.map(r=>{
+    const v = r.porMes[k]||0;
+    if(r.natKey==='repasse') return v;
+    if(r.natKey==='parcial') return v*(1-(r.pct||0)/100);
+    if(r.natKey==='rendimento') return v*(1-(r.pct||0)/100);
+    return 0;
+  })));
+  destroyChart('anNat','chartAnNat');
+  charts.anNat = new Chart(document.getElementById('chartAnNat'), {
+    type:'bar',
+    data:{ labels: months.map(monthLabel), datasets: series.map(key=>({
+      label: AN_NAT_NAMES[key], backgroundColor: AN_NAT_COLORS[key], stack:'s',
+      data: months.map(k=> key==='repasse' ? monthRepasse(k) : monthVal(k,key)),
+      datalabels:{display:false}
+    })) },
+    options:{ responsive:true, plugins:{ legend:{position:'bottom'}, tooltip:{ callbacks:{ label:c=>c.dataset.label+': '+brl(c.raw) } } }, scales:{ x:{stacked:true}, y:{stacked:true} } }
+  });
+  const cols = [
+    { key:'nome', label:'Categoria', left:true, format:r=>escapeHtml(r.nome) },
+    { key:'natLabel', label:'Natureza', left:true, format:r=>'<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+AN_NAT_COLORS[r.natKey]+';margin-right:6px;"></span>'+escapeHtml(r.natLabel) },
+    { key:'bruto', label:'Valor bruto', format:r=>num(r.bruto) },
+    { key:'fica', label:'Fica na igreja', format:r=>r.fica==null?'<span class="muted">não soma</span>':num(r.fica), sortValue:r=>r.fica==null?-1e12:r.fica },
+    { key:'repassado', label:'Repassado', format:r=>r.repassado==null?'—':num(r.repassado), sortValue:r=>r.repassado==null?-1e12:r.repassado },
+    { key:'meses', label:'Meses c/ valor', format:r=>r.meses+' de '+months.length }
+  ];
+  const fl = '<tr style="font-weight:800;border-top:2px solid var(--navy);"><td style="text-align:left;">Total</td><td></td><td>'+num(totBruto+tot('subvencao'))+'</td><td>'+num(totFica)+'</td><td>'+num(round2(totBruto-totFica))+'</td><td></td></tr>';
+  renderSortableTable('anNatWrap', cols, rows, anNatSort, fl);
+  document.getElementById('anNatAviso').innerHTML = tot('subvencao')
+    ? 'ℹ Subvenções ('+brl(tot('subvencao'))+') ficam fora de Entradas e de "Fica na igreja" — veja a seção própria logo abaixo.'
+    : '';
+}
+
+/* ---------- 1b. Subvenções (não são entrada — só visibilidade) ---------- */
+let anSubSort = { key:'month', dir:'asc', onChange:()=>renderAnSubvencoes() };
+function renderAnSubvencoes(){
+  const months = anMonths();
+  const subs = anNaturezaRows(months).filter(r=>r.natKey==='subvencao');
+  const kp = document.getElementById('anSubKpis'), wrap = document.getElementById('anSubWrap');
+  if(!subs.length){ kp.innerHTML='<p class="muted">Nenhuma subvenção no período.</p>'; wrap.innerHTML=''; return; }
+  const total = round2(sum(subs.map(r=>r.bruto)));
+  const comValor = months.filter(k=>subs.some(r=>Math.abs(r.porMes[k]||0)>0.004));
+  const maior = comValor.reduce((a,k)=>{ const v=sum(subs.map(r=>r.porMes[k]||0)); return v>a.v?{k,v}:a; },{k:null,v:0});
+  kp.innerHTML = [
+    despesaKpiCard('Subvenções recebidas', total, 'purple', brl),
+    despesaKpiCard('Meses com subvenção', comValor.length, 'blue', v=>v+' de '+months.length),
+    despesaKpiCard('Maior mês'+(maior.k?' — '+monthLabel(maior.k):''), round2(maior.v), 'blue', brl)
+  ].join('');
+  const rows = comValor.map(k=>{ const o={ month:k, label:monthLabel(k), total:0 }; subs.forEach(r=>{ o['c'+r.codigo]=round2(r.porMes[k]||0); o.total+=r.porMes[k]||0; }); o.total=round2(o.total); return o; });
+  const cols = [{ key:'month', label:'Mês', left:true, format:r=>r.label }]
+    .concat(subs.map(r=>({ key:'c'+r.codigo, label:escapeHtml(r.nome), format:x=>x['c'+r.codigo]?num(x['c'+r.codigo]):'—' })))
+    .concat([{ key:'total', label:'Total', format:r=>num(r.total) }]);
+  const fl = '<tr style="font-weight:800;border-top:2px solid var(--navy);"><td style="text-align:left;">Total</td>'+subs.map(r=>'<td>'+num(r.bruto)+'</td>').join('')+'<td>'+num(total)+'</td></tr>';
+  renderSortableTable('anSubWrap', cols, rows, anSubSort, fl);
+}
+
+/* ---------- 2. Picos de dízimo e oferta ---------- */
+let anPicoSort = { key:'month', dir:'asc', onChange:()=>renderAnPicos() };
+function anPicoRows(months){
+  return months.filter(k=>state[k].doadores).map(k=>{
+    const d = state[k].doadores;
+    return { month:k, label:monthLabel(k), diz:d.totalDizimo||0, nDiz:d.countDizimistas||0, mDiz:d.mediaDizimo||0,
+             of:d.totalOferta||0, nOf:d.countOfertantes||0, mOf:d.mediaOferta||0, total:round2((d.totalDizimo||0)+(d.totalOferta||0)) };
+  });
+}
+function renderAnPicos(){
+  const months = anMonths();
+  const rows = anPicoRows(months);
+  const kp = document.getElementById('anPicoKpis');
+  if(!rows.length){ kp.innerHTML='<p class="muted">Sem dados de dizimistas/ofertantes no período.</p>'; document.getElementById('anPicoWrap').innerHTML=''; destroyChart('anPico','chartAnPico'); return; }
+  const maxBy = f=>rows.reduce((a,b)=>f(b)>f(a)?b:a);
+  const pd = maxBy(r=>r.diz), po = maxBy(r=>r.of);
+  const mediaD = sum(rows.map(r=>r.diz))/rows.length, mediaO = sum(rows.map(r=>r.of))/rows.length;
+  const up = (v,m)=>m? ('+'+pctAbs((v/m-1)*100)+' vs média'):'';
+  kp.innerHTML = [
+    despesaKpiCard('Pico de Dízimo — '+pd.label, pd.diz, 'green', brl).replace('</div></div>','</div><div class="muted" style="font-size:12px;">'+up(pd.diz,mediaD)+' · média '+brl(mediaD,0)+'/mês</div></div>'),
+    despesaKpiCard('Pico de Oferta — '+po.label, po.of, 'orange', brl).replace('</div></div>','</div><div class="muted" style="font-size:12px;">'+up(po.of,mediaO)+' · média '+brl(mediaO,0)+'/mês</div></div>')
+  ].join('');
+  destroyChart('anPico','chartAnPico');
+  charts.anPico = new Chart(document.getElementById('chartAnPico'), {
+    type:'bar',
+    data:{ labels: rows.map(r=>r.label), datasets:[
+      { label:'Dízimo', data:rows.map(r=>r.diz), backgroundColor: rows.map(r=>r===pd?COLORS.green:'#8FBF97'), datalabels:{display:false} },
+      { label:'Oferta', data:rows.map(r=>r.of), backgroundColor: rows.map(r=>r===po?COLORS.orange:COLORS.lightorange), datalabels:{display:false} }
+    ]},
+    options:{ responsive:true, plugins:{ legend:{position:'bottom'}, tooltip:{ callbacks:{ label:c=>c.dataset.label+': '+brl(c.raw) } } } }
+  });
+  const cols = [
+    { key:'month', label:'Mês', left:true, format:r=>r.label },
+    { key:'diz', label:'Dízimo', format:r=>num(r.diz), cellClass:r=>r===pd?'var-up':'' },
+    { key:'nDiz', label:'Dizimistas', format:r=>r.nDiz },
+    { key:'mDiz', label:'Média/dizimista', format:r=>num(r.mDiz) },
+    { key:'of', label:'Oferta', format:r=>num(r.of), cellClass:r=>r===po?'var-up':'' },
+    { key:'nOf', label:'Ofertantes', format:r=>r.nOf },
+    { key:'mOf', label:'Média/ofertante', format:r=>num(r.mOf) },
+    { key:'total', label:'Total', format:r=>num(r.total) }
+  ];
+  renderSortableTable('anPicoWrap', cols, rows, anPicoSort);
+}
+
+/* ---------- 3. Despesas recorrentes ---------- */
+let anRecSort = { key:'media', dir:'desc', onChange:()=>renderAnRecorrentes() };
+let anRecFiltro = 'recorrente'; // 'recorrente' | 'eventual' | 'todas'
+function anRecorrentes(months){
+  const mDesp = months.filter(k=>(state[k].despesasLancamentos||[]).length);
+  const g = new Map();
+  mDesp.forEach(k=>{
+    state[k].despesasLancamentos.forEach(l=>{
+      if((despesaClassResolved.get(despesaKey(l))||{}).valor==='excluir') return;
+      const key = despMMKey(l);
+      if(!g.has(key)) g.set(key, { key, departamento:l.departamento, categoria:l.categoria, empresa:l.empresa, tipos:new Set(), porMes:{}, total:0 });
+      const r = g.get(key);
+      r.porMes[k] = (r.porMes[k]||0) + (l.valor||0);
+      r.total += (l.valor||0);
+      if(l.tipoDespesa) r.tipos.add(l.tipoDespesa);
+    });
+  });
+  const minMeses = Math.max(3, Math.ceil(mDesp.length*0.5));
+  const ultimoMes = mDesp[mDesp.length-1];
+  const rows = Array.from(g.values()).map(r=>{
+    const nMeses = Object.keys(r.porMes).length;
+    const media = r.total/nMeses;
+    const ultimo = ultimoMes ? (r.porMes[ultimoMes] ?? null) : null;
+    return { ...r, total:round2(r.total), nMeses, media:round2(media), ultimo: ultimo==null?null:round2(ultimo),
+      varUltimo: (ultimo!=null && media) ? (ultimo/media-1)*100 : null,
+      recorrente: nMeses>=minMeses, tipo: r.tipos.size===1 ? Array.from(r.tipos)[0] : (r.tipos.size? 'Vários':'—') };
+  });
+  return { rows, mDesp, minMeses, ultimoMes };
+}
+function renderAnRecorrentes(){
+  const months = anMonths();
+  const { rows, mDesp, minMeses, ultimoMes } = anRecorrentes(months);
+  const kp = document.getElementById('anRecKpis');
+  if(!rows.length){ kp.innerHTML='<p class="muted">Sem lançamentos de despesas no período.</p>'; document.getElementById('anRecWrap').innerHTML=''; return; }
+  const rec = rows.filter(r=>r.recorrente), ev = rows.filter(r=>!r.recorrente);
+  const totAll = sum(rows.map(r=>r.total)), totRec = sum(rec.map(r=>r.total));
+  const custoMensal = sum(rec.map(r=>r.media));
+  kp.innerHTML = [
+    despesaKpiCard('Contas recorrentes', rec.length, 'blue', v=>String(v)),
+    despesaKpiCard('Custo recorrente médio / mês', round2(custoMensal), 'orange', brl),
+    despesaKpiCard('Peso no total de despesas', totAll? (totRec/totAll*100):0, 'purple', v=>v.toFixed(1).replace('.',',')+'%'),
+    despesaKpiCard('Gastos eventuais (período)', round2(sum(ev.map(r=>r.total))), 'blue', brl)
+  ].join('');
+  document.getElementById('anRecInfo').textContent = 'Uma conta (Departamento + Categoria + Empresa) é "recorrente" quando aparece em pelo menos '+minMeses+' dos '+mDesp.length+' meses com extrato do período. A média considera só os meses em que ela apareceu.';
+  const lista = anRecFiltro==='todas' ? rows : rows.filter(r=>anRecFiltro==='recorrente'?r.recorrente:!r.recorrente);
+  const cols = [
+    { key:'departamento', label:'Departamento', left:true, format:r=>escapeHtml(r.departamento||'—') },
+    { key:'categoria', label:'Categoria', left:true, format:r=>escapeHtml(r.categoria||'—') },
+    { key:'empresa', label:'Empresa', left:true, format:r=>escapeHtml(truncate(r.empresa||'—',34)) },
+    { key:'tipo', label:'Tipo', left:true, format:r=>escapeHtml(r.tipo) },
+    { key:'nMeses', label:'Meses', format:r=>r.nMeses+' de '+mDesp.length },
+    { key:'media', label:'Média/mês', format:r=>num(r.media) },
+    { key:'ultimo', label:'Último mês'+(ultimoMes?' ('+monthLabel(ultimoMes)+')':''), format:r=>r.ultimo==null?'—':num(r.ultimo), sortValue:r=>r.ultimo==null?-1e12:r.ultimo },
+    { key:'varUltimo', label:'Último vs média', format:r=>r.varUltimo==null?'—':'<span class="'+(r.varUltimo>5?'var-down':(r.varUltimo<-5?'var-up':''))+'">'+(r.varUltimo>=0?'▲ ':'▼ ')+pctAbs(r.varUltimo)+'</span>', sortValue:r=>r.varUltimo==null?-1e12:r.varUltimo },
+    { key:'total', label:'Total no período', format:r=>num(r.total) }
+  ];
+  const fl = '<tr style="font-weight:800;border-top:2px solid var(--navy);"><td style="text-align:left;">Total ('+lista.length+')</td><td></td><td></td><td></td><td></td><td>'+num(round2(sum(lista.map(r=>r.media))))+'</td><td></td><td></td><td>'+num(round2(sum(lista.map(r=>r.total))))+'</td></tr>';
+  renderSortableTable('anRecWrap', cols, lista, anRecSort, fl);
+}
+
+/* ---------- 4. Departamentos que mais gastam ---------- */
+let anDeptSort = { key:'despesas', dir:'desc', onChange:()=>renderAnDepartamentos() };
+function anDeptRows(months){
+  const mDept = months.filter(k=>(state[k].departments||[]).length);
+  const by = new Map();
+  mDept.forEach(k=>{
+    state[k].departments.forEach(d=>{
+      if(!by.has(d.nome)) by.set(d.nome, { nome:d.nome, despesas:0, receita:0, porMes:{}, saldoFinal:null, adiantamento:0 });
+      const o = by.get(d.nome);
+      const dsp = Math.abs(d.despesas||0);
+      o.despesas += dsp; o.receita += (d.ofertaDireta||0)+(d.ofertaDistribuida||0);
+      o.porMes[k] = dsp;
+    });
+  });
+  const ultimo = mDept[mDept.length-1];
+  (state[ultimo]?.departments||[]).forEach(d=>{ const o=by.get(d.nome); if(o){ o.saldoFinal=d.saldoFinal; o.adiantamento=d.adiantamento||0; } });
+  const total = sum(Array.from(by.values()).map(o=>o.despesas));
+  const rows = Array.from(by.values()).filter(o=>o.despesas>0.004||o.receita>0.004).map(o=>{
+    const vals = mDept.map(k=>o.porMes[k]||0);
+    let tend = null;
+    if(vals.length>=6){
+      const a = sum(vals.slice(-3))/3, b = sum(vals.slice(-6,-3))/3;
+      tend = b>0 ? (a/b-1)*100 : (a>0?null:0);
+    }
+    return { ...o, despesas:round2(o.despesas), receita:round2(o.receita), pct: total? o.despesas/total*100:0, media:round2(o.despesas/mDept.length),
+             cobertura: o.receita>0 ? o.despesas/o.receita*100 : (o.despesas>0?null:0), tend };
+  });
+  return { rows, mDept, ultimo, total:round2(total) };
+}
+function renderAnDepartamentos(){
+  const months = anMonths();
+  const { rows, mDept, ultimo, total } = anDeptRows(months);
+  if(!rows.length){ document.getElementById('anDeptWrap').innerHTML='<p class="muted">Sem dados de departamentos no período.</p>'; destroyChart('anDept','chartAnDept'); return; }
+  const top = [...rows].sort((a,b)=>b.despesas-a.despesas).slice(0,10);
+  destroyChart('anDept','chartAnDept');
+  charts.anDept = new Chart(document.getElementById('chartAnDept'), {
+    type:'bar',
+    data:{ labels: top.map(r=>r.nome), datasets:[{ label:'Despesas no período', data:top.map(r=>r.despesas), backgroundColor:COLORS.orange,
+      datalabels:{anchor:'end', align:'end', color:COLORS.orange, font:{size:10,weight:'bold'}, formatter:v=>num(v,0)} }]},
+    options:{ indexAxis:'y', responsive:true, plugins:{ legend:{display:false} }, scales:{ x:{ grace:'15%' } } }
+  });
+  const cols = [
+    { key:'nome', label:'Departamento', left:true, format:r=>escapeHtml(r.nome) },
+    { key:'despesas', label:'Despesas no período', format:r=>num(r.despesas) },
+    { key:'pct', label:'% do total', format:r=>r.pct.toFixed(1).replace('.',',')+'%' },
+    { key:'media', label:'Média/mês', format:r=>num(r.media) },
+    { key:'receita', label:'Ofertas recebidas', format:r=>num(r.receita) },
+    { key:'cobertura', label:'Despesa ÷ oferta', format:r=>r.cobertura==null?'<span class="var-down">sem oferta</span>':'<span class="'+(r.cobertura>100?'var-down':'')+'">'+r.cobertura.toFixed(0)+'%</span>', sortValue:r=>r.cobertura==null?1e12:r.cobertura },
+    { key:'tend', label:'Tendência (3 últ. meses vs 3 ant.)', format:r=>r.tend==null?'—':'<span class="'+(r.tend>10?'var-down':(r.tend<-10?'var-up':''))+'">'+(r.tend>=0?'▲ ':'▼ ')+pctAbs(r.tend)+'</span>', sortValue:r=>r.tend==null?-1e12:r.tend },
+    { key:'saldoFinal', label:'Saldo final ('+(ultimo?monthLabel(ultimo):'—')+')', format:r=>r.saldoFinal==null?'—':'<span class="'+(r.saldoFinal<0?'var-down':'')+'">'+num(r.saldoFinal)+'</span>', sortValue:r=>r.saldoFinal==null?-1e12:r.saldoFinal }
+  ];
+  const fl = '<tr style="font-weight:800;border-top:2px solid var(--navy);"><td style="text-align:left;">Total</td><td>'+num(total)+'</td><td>100,0%</td><td>'+num(round2(total/(mDept.length||1)))+'</td><td>'+num(round2(sum(rows.map(r=>r.receita))))+'</td><td></td><td></td><td></td></tr>';
+  renderSortableTable('anDeptWrap', cols, rows, anDeptSort, fl);
+}
+
+/* ---------- 5. Dizimistas e ofertantes recorrentes ---------- */
+const anDizSort = { dizimistasList:{ key:'total', dir:'desc', onChange:()=>renderAnDoadores('dizimistasList') }, ofertantesList:{ key:'total', dir:'desc', onChange:()=>renderAnDoadores('ofertantesList') } };
+const anDizSeg = { dizimistasList:'Todos', ofertantesList:'Todos' };
+const AN_DOA_IDS = { dizimistasList:'anDiz', ofertantesList:'anOf' };
+function anDoadores(months, field){
+  const base = months.filter(k=>(state[k].doadores?.[field]||[]).length);
+  const by = new Map();
+  base.forEach(k=>{
+    state[k].doadores[field].forEach(p=>{
+      const id = String(p.codigo ?? normalizeName(p.nome));
+      if(!by.has(id)) by.set(id, { id, nome:p.nome, meses:new Set(), total:0, ultima:p.ultimaData||'', lanc:0 });
+      const o = by.get(id);
+      o.meses.add(k); o.total += (p.valor||0); o.lanc += (p.lancamentos||[]).length || 1;
+      if((p.ultimaData||'')>o.ultima) o.ultima = p.ultimaData;
+    });
+  });
+  const last3 = base.slice(-3);
+  const rows = Array.from(by.values()).map(o=>{
+    const n = o.meses.size;
+    const freq = base.length ? n/base.length : 0;
+    const parou = base.length>=6 && n>=3 && !last3.some(k=>o.meses.has(k));
+    const seg = parou ? 'Parou' : (freq>=0.75?'Fiel':(freq>=0.4?'Regular':'Esporádico'));
+    return { id:o.id, nome:o.nome, nMeses:n, freq, seg, total:round2(o.total), mediaMes:round2(o.total/n), ultima:o.ultima };
+  });
+  return { rows, base };
+}
+function renderAnDoadores(field){
+  const pre = AN_DOA_IDS[field];
+  const months = anMonths();
+  const { rows, base } = anDoadores(months, field);
+  const kp = document.getElementById(pre+'Kpis'), tg = document.getElementById(pre+'Toggle'), wrap = document.getElementById(pre+'Wrap');
+  if(!rows.length){ kp.innerHTML='<p class="muted">Sem lista individual no período'+(field==='ofertantesList'?' (a lista de ofertantes só existe para meses reprocessados desde 11/2026).':'.')+'</p>'; tg.innerHTML=''; wrap.innerHTML=''; return; }
+  const cnt = s=>rows.filter(r=>r.seg===s).length;
+  const totAll = sum(rows.map(r=>r.total));
+  const top10 = sum([...rows].sort((a,b)=>b.total-a.total).slice(0,10).map(r=>r.total));
+  const cor = { Fiel:'green', Regular:'blue', 'Esporádico':'orange', Parou:'red' };
+  kp.innerHTML = AN_SEG_ORDER.map(s=>despesaKpiCard(s+(s==='Parou'?' (sem contribuir nos 3 últimos meses)':''), cnt(s), cor[s], v=>String(v))).join('')
+    + despesaKpiCard('Top 10 concentram', totAll? top10/totAll*100:0, 'purple', v=>v.toFixed(1).replace('.',',')+'% do total');
+  const segs = ['Todos', ...AN_SEG_ORDER];
+  tg.innerHTML = segs.map(s=>'<button type="button" class="rank-btn'+(anDizSeg[field]===s?' active':'')+'" data-seg="'+s+'">'+s+'</button>').join('');
+  tg.querySelectorAll('.rank-btn').forEach(b=>b.addEventListener('click', ()=>{ anDizSeg[field] = b.getAttribute('data-seg'); renderAnDoadores(field); }));
+  const lista = anDizSeg[field]==='Todos' ? rows : rows.filter(r=>r.seg===anDizSeg[field]);
+  const cols = [
+    { key:'nome', label:'Nome', left:true, format:r=>escapeHtml(r.nome||'—') },
+    { key:'seg', label:'Perfil', left:true, format:r=>'<span class="'+(r.seg==='Parou'?'var-down':(r.seg==='Fiel'?'var-up':''))+'">'+r.seg+'</span>' },
+    { key:'nMeses', label:'Meses', format:r=>r.nMeses+' de '+base.length },
+    { key:'mediaMes', label:'Média nos meses que contribuiu', format:r=>num(r.mediaMes) },
+    { key:'total', label:'Total no período', format:r=>num(r.total) },
+    { key:'ultima', label:'Última vez', format:r=>r.ultima?toBrDate(r.ultima):'—' }
+  ];
+  renderSortableTable(pre+'Wrap', cols, lista, anDizSort[field]);
+  if(field==='ofertantesList' && months.length!==base.length){
+    wrap.insertAdjacentHTML('afterbegin','<p class="muted">Considerando só os '+base.length+' meses do período que têm lista individual de ofertantes.</p>');
+  }
+}
+function toBrDate(iso){ const p=String(iso).split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : iso; }
+
+/* ---------- 6. Atenção e possíveis cortes ---------- */
+function anAlertas(months){
+  const out = [];
+  const add = (sev, title, text)=>out.push({ sev, title, text });
+  const keys = getSortedMonthKeys();
+  const mDesp = months.filter(k=>(state[k].despesasLancamentos||[]).length);
+  const ultimo = mDesp[mDesp.length-1];
+
+  // saídas > entradas
+  const deficit = months.filter(k=>state[k].entrada!=null && state[k].saida>0 && state[k].saida>state[k].entrada);
+  if(deficit.length){
+    const d = round2(sum(deficit.map(k=>state[k].saida-state[k].entrada)));
+    add(deficit.length>=Math.ceil(months.length/2)?0:1, 'Meses em que a igreja gastou mais do que arrecadou ('+deficit.length+' de '+months.length+')',
+      deficit.map(monthLabel).join(', ')+' — déficit somado de '+brl(d)+' (Entradas já descontando o que é repassado).');
+  }
+  // categoria subiu no último mês
+  if(ultimo){
+    const prev = keys.filter(k=>k<ultimo && (state[k].despesasCategorias||[]).length).slice(-3);
+    if(prev.length>=2){
+      const med = new Map();
+      prev.forEach(k=>state[k].despesasCategorias.forEach(c=>med.set(c.nome,(med.get(c.nome)||0)+c.valor/prev.length)));
+      const subiu = (state[ultimo].despesasCategorias||[]).map(c=>({ nome:c.nome, cur:c.valor, m:med.get(c.nome)||0 }))
+        .filter(c=>c.m>0 && c.cur>c.m*1.3 && c.cur-c.m>=200).sort((a,b)=>(b.cur-b.m)-(a.cur-a.m)).slice(0,5);
+      if(subiu.length) add(1, 'Categorias que subiram em '+monthLabel(ultimo)+' vs média dos '+prev.length+' meses anteriores',
+        subiu.map(c=>c.nome+': '+brl(c.cur,0)+' (média '+brl(c.m,0)+', +'+pctAbs((c.cur/c.m-1)*100)+')').join(' · '));
+    }
+    // gastos novos relevantes
+    const vistos = new Set();
+    keys.filter(k=>k<ultimo).forEach(k=>(state[k].despesasLancamentos||[]).forEach(l=>vistos.add(despMMKey(l))));
+    const porNovo = new Map();
+    (state[ultimo].despesasLancamentos||[]).forEach(l=>{ const key=despMMKey(l); if(!vistos.has(key)){ if(!porNovo.has(key)) porNovo.set(key,{ l, v:0 }); porNovo.get(key).v += l.valor||0; } });
+    const novos = Array.from(porNovo.values()).filter(o=>o.v>=500).sort((a,b)=>b.v-a.v).slice(0,5);
+    if(novos.length) add(1, 'Gastos novos e relevantes em '+monthLabel(ultimo)+' (nunca apareceram antes)',
+      novos.map(o=>(o.l.departamento||'—')+' / '+(o.l.categoria||'—')+' / '+truncate(o.l.empresa||'—',28)+': '+brl(o.v,0)).join(' · '));
+  }
+  // juros/multas e tarifas
+  let juros=0, nJ=0, tarifas=0;
+  mDesp.forEach(k=>state[k].despesasLancamentos.forEach(l=>{
+    const c = normalizeName(l.categoria||'');
+    if(/juros|multa/.test(c)){ juros += l.valor||0; nJ++; }
+    else if(/tarifa/.test(c)){ tarifas += l.valor||0; }
+  }));
+  if(juros>0) add(juros>=100?0:1, 'Juros e multas pagos no período: '+brl(juros), nJ+' lançamento(s) — dinheiro que não gera nada; vale rastrear qual conta atrasou e evitar.');
+  if(tarifas>0) add(2, 'Tarifas bancárias no período: '+brl(tarifas), 'Confira se há pacote de serviços mais barato, ou isenção, para conta de igreja/entidade sem fins lucrativos.');
+  // subvenção não somada
+  const subv = anNaturezaRows(months).filter(r=>r.natKey==='subvencao');
+  const subvTot = round2(sum(subv.map(r=>r.bruto)));
+  if(subvTot>0) add(2, 'Subvenções recebidas: '+brl(subvTot)+' (não são entrada)', 'Origem: '+subv.map(r=>r.nome).join(', ')+'. Ficam fora de Entradas por definição — veja a seção "Subvenções" desta aba.');
+  // departamentos
+  const { rows: drows, ultimo: dUlt } = anDeptRows(months);
+  const neg = drows.filter(r=>r.saldoFinal!=null && r.saldoFinal<0).sort((a,b)=>a.saldoFinal-b.saldoFinal);
+  if(neg.length) add(0, 'Departamentos com saldo negativo em '+monthLabel(dUlt), neg.slice(0,6).map(r=>r.nome+': '+brl(r.saldoFinal,0)).join(' · '));
+  const acima = drows.filter(r=>r.despesas>=500 && (r.cobertura==null || r.cobertura>100)).sort((a,b)=>b.despesas-a.despesas).slice(0,5);
+  if(acima.length) add(1, 'Departamentos que gastaram mais do que receberam de oferta no período', acima.map(r=>r.nome+': gastou '+brl(r.despesas,0)+(r.cobertura==null?' (sem oferta)':' ('+r.cobertura.toFixed(0)+'% da oferta)')).join(' · ')+'. Podem estar consumindo saldo acumulado.');
+  const adi = drows.filter(r=>r.adiantamento>0).sort((a,b)=>b.adiantamento-a.adiantamento);
+  if(adi.length) add(1, 'Adiantamentos pendentes em '+monthLabel(dUlt)+': '+brl(sum(adi.map(r=>r.adiantamento))), adi.slice(0,5).map(r=>r.nome+': '+brl(r.adiantamento,0)).join(' · ')+'. Cobrar a prestação de contas.');
+  // dizimistas que pararam
+  const pd = anDoadores(months,'dizimistasList').rows.filter(r=>r.seg==='Parou');
+  if(pd.length) add(1, pd.length+' dizimista(s) que contribuíam e não aparecem nos 3 últimos meses', 'Vale um contato pastoral. Veja a lista completa em "Dizimistas recorrentes" (filtro "Parou").');
+  // oportunidades de renegociação
+  const rec = anRecorrentes(months).rows.filter(r=>r.recorrente).sort((a,b)=>b.media-a.media).slice(0,5);
+  if(rec.length) add(2, 'Maiores contas recorrentes — candidatas a renegociar', rec.map(r=>(r.empresa||r.categoria)+' ('+(r.departamento||'—')+'): '+brl(r.media,0)+'/mês').join(' · '));
+  // maiores gastos únicos
+  const todos = [];
+  mDesp.forEach(k=>state[k].despesasLancamentos.forEach(l=>{ if((despesaClassResolved.get(despesaKey(l))||{}).valor!=='excluir') todos.push(l); }));
+  const recKeys = new Set(anRecorrentes(months).rows.filter(r=>r.recorrente).map(r=>r.key));
+  const grandes = todos.filter(l=>!recKeys.has(despMMKey(l))).sort((a,b)=>(b.valor||0)-(a.valor||0)).slice(0,5);
+  if(grandes.length) add(2, 'Maiores gastos pontuais do período — vale revisar a necessidade', grandes.map(l=>(l.data||'')+' '+truncate(l.empresa||l.descricao||'—',26)+' ('+(l.departamento||'—')+'): '+brl(l.valor,0)).join(' · '));
+  // conferência despesas x saídas
+  const dif = months.filter(k=>state[k].despesasConferencia!=null && state[k].saida!=null && state[k].categoriaRows && Math.abs(state[k].saida-state[k].despesasConferencia)>=0.05);
+  if(dif.length) add(1, 'Meses em que o extrato de despesas não bate com as Saídas do resumo', dif.map(k=>monthLabel(k)+' ('+brl(Math.abs(state[k].saida-state[k].despesasConferencia),0)+')').join(' · '));
+  return out.sort((a,b)=>a.sev-b.sev);
+}
+function renderAnAlertas(){
+  const items = anAlertas(anMonths());
+  const wrap = document.getElementById('anAlertasWrap');
+  if(!items.length){ wrap.innerHTML='<p class="muted">Nada digno de nota no período. 🎉</p>'; return; }
+  const ico = ['🔴','🟡','🔵'], nome = ['Atenção','Observar','Oportunidade'], cor = ['var(--red)','var(--orange)','var(--blue)'];
+  wrap.innerHTML = items.map(i=>'<div class="an-alert" style="border-left-color:'+cor[i.sev]+';"><div class="an-alert-t">'+ico[i.sev]+' <span style="color:'+cor[i.sev]+';font-size:11px;text-transform:uppercase;letter-spacing:.5px;">'+nome[i.sev]+'</span><br>'+escapeHtml(i.title)+'</div><div class="an-alert-d">'+escapeHtml(i.text)+'</div></div>').join('');
+}
+
+function renderAnalises(){
+  renderAnSelects();
+  [renderAnAlertas, renderAnNatureza, renderAnSubvencoes, renderAnPicos, renderAnRecorrentes, renderAnDepartamentos,
+   ()=>renderAnDoadores('dizimistasList'), ()=>renderAnDoadores('ofertantesList')].forEach(fn=>{ try{ fn(); }catch(err){ console.error('análises', err); } });
+}
+
+(function wireAnalises(){
+  ['anDeSelect','anAteSelect'].forEach(id=>document.getElementById(id).addEventListener('change', ()=>{
+    const de = document.getElementById('anDeSelect'), ate = document.getElementById('anAteSelect');
+    if(de.value > ate.value){ if(id==='anDeSelect') ate.value = de.value; else de.value = ate.value; }
+    renderAnalises();
+  }));
+  document.getElementById('anNatIncDizimo').addEventListener('change', e=>{ anIncDizimo = e.target.checked; renderAnNatureza(); });
+  document.querySelectorAll('#anRecToggle .rank-btn').forEach(b=>b.addEventListener('click', ()=>{
+    document.querySelectorAll('#anRecToggle .rank-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); anRecFiltro = b.getAttribute('data-f'); renderAnRecorrentes();
+  }));
+})();
 
 /* ===================== Início ===================== */
 function startApp(){

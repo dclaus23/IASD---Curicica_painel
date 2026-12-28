@@ -81,3 +81,14 @@ alter table app_settings add column if not exists distribuicao_ofertas jsonb not
 -- na mesma página "Prestação de Contas", com botão pra alternar entre os dois.
 -- ============================================================
 alter table app_settings add column if not exists distribuicao_dizimos jsonb not null default '{"campoLocal":68,"useb":10,"dsa":10,"educacaoArs":5,"ensinoSuperior":1.5,"ipae":2,"publicacoes":1,"novoTempo":2.5}'::jsonb;
+
+-- ============================================================
+-- Atualização (12/2026): upload de arquivos direto pelo painel (aba "Importar").
+-- O navegador (usuário logado) passa a GRAVAR em monthly_data — antes só lia;
+-- quem escrevia era o vigia de pasta, com a service key. Policies abaixo já
+-- aplicadas em produção. Estado atual das policies (todas restritas a
+-- "authenticated", nenhuma pública):
+--   app_settings: SELECT, UPDATE   |   monthly_data: SELECT, INSERT, UPDATE
+-- ============================================================
+create policy "authenticated insert monthly_data" on public.monthly_data for insert to authenticated with check (true);
+create policy "authenticated update monthly_data" on public.monthly_data for update to authenticated using (true) with check (true);
