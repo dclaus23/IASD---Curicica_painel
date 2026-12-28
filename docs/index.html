@@ -162,6 +162,8 @@
   .in-strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;} .in-st{background:#fff;border:1px solid var(--border);border-radius:999px;padding:4px 14px;font-size:13px;}
   .in-back{margin:2px 0 -14px;}
   .in-ready{background:#EAF4FA;border-left:4px solid var(--blue);border-radius:8px;padding:10px 14px;margin-top:10px;font-size:13.5px;line-height:1.5;} .in-ready:empty{display:none;}
+  .in-def{background:#F4F8FB;border:1px solid #D4E3EE;border-radius:8px;padding:12px 16px;font-size:13.5px;margin:10px 0;} .in-def table{margin-top:6px;border-collapse:collapse;width:100%;} .in-def td{padding:4px 10px 4px 0;vertical-align:top;border:none;text-align:left;}
+  .in-def-t{width:100%;border-collapse:collapse;font-size:13.5px;} .in-def-t td{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:top;text-align:left;} .in-def-t td:first-child{width:210px;color:var(--navy);}
 </style>
 </head>
 <body>
@@ -512,6 +514,10 @@
       <div class="table-scroll" id="inDeptWrap"></div>
     </section>
     <section>
+      <h2>Como ler este painel</h2>
+      <div id="inGlossario"></div>
+    </section>
+    <section>
       <h2>Conferência: caixa dos departamentos x contas</h2>
       <div class="table-scroll" id="inCaixaReal"></div>
     </section>
@@ -584,7 +590,16 @@
 
     <section>
       <h2 style="border:none;margin:0 0 4px;padding:0;">Dizimistas recorrentes</h2>
-      <p class="muted">Perfil pela frequência no período: <b>Fiel</b> (≥ 75% dos meses), <b>Regular</b> (40–74%), <b>Esporádico</b> (&lt; 40%) e <b>Parou</b> (contribuía e não aparece nos 3 últimos meses).</p>
+      <div class="in-def">
+        <b>Como o perfil é definido</b> — mede <u>quantos meses</u> a pessoa contribuiu dentro do período escolhido (não o valor).
+        <table>
+          <tr><td><b class="var-up">Fiel</b></td><td>contribuiu em 75% ou mais dos meses (ex.: 9 ou mais de 12)</td></tr>
+          <tr><td><b>Regular</b></td><td>contribuiu em 40% a 74% dos meses (ex.: 5 a 8 de 12)</td></tr>
+          <tr><td><b>Esporádico</b></td><td>contribuiu em menos de 40% dos meses (ex.: 4 ou menos de 12)</td></tr>
+          <tr><td><b class="var-down">Parou</b></td><td>já contribuiu em 3 meses ou mais, mas não aparece em nenhum dos 3 últimos meses (só vale com 6 meses ou mais no período). Tem prioridade sobre os outros perfis.</td></tr>
+        </table>
+        <div class="muted" style="margin-top:6px;">Atenção: duas pessoas podem ter o mesmo <b>total</b> no período e perfis diferentes. Quem contribui todo mês é Fiel; quem junta o valor e contribui a cada dois ou três meses aparece como Regular, mesmo com a soma igual ou maior. O perfil olha constância, a coluna "Total no período" olha valor.</div>
+      </div>
       <div class="kpis" id="anDizKpis" style="margin-top:14px;"></div>
       <div class="rank-toggle" id="anDizToggle" style="margin-top:14px;"></div>
       <div class="table-scroll an-long" id="anDizWrap" style="margin-top:10px;"></div>
@@ -690,6 +705,7 @@ let distribuicaoOfertas = { igrejaLocal:60, ag:20, ars:14, useb:3.6, dsa:2.4 };
 let distribuicaoDizimos = { campoLocal:68, useb:10, dsa:10, educacaoArs:5, ensinoSuperior:1.5, ipae:2, publicacoes:1, novoTempo:2.5 };
 let charts = {};
 let adiantamentos = {};
+let importHistorico = {};
 
 /* ===================== Autenticação (Supabase Auth, via REST simples) ===================== */
 // O painel exige login (e-mail/senha cadastrados no Supabase Auth). Sem sessão
@@ -768,7 +784,7 @@ async function loadFromSupabase(){
   rows.forEach(r => { newState[r.month_key] = r.data; });
   state = newState;
 
-  const settingsRows = await sbFetch('app_settings?select=category_registry,category_filters,category_percentages,category_percentages_fidelidade,despesas_classificacao,fidelidade_pessoas,distribuicao_ofertas,distribuicao_dizimos,adiantamentos&id=eq.1');
+  const settingsRows = await sbFetch('app_settings?select=category_registry,category_filters,category_percentages,category_percentages_fidelidade,despesas_classificacao,fidelidade_pessoas,distribuicao_ofertas,distribuicao_dizimos,adiantamentos,import_log&id=eq.1');
   if(settingsRows && settingsRows[0]){
     categoryRegistry = settingsRows[0].category_registry || {};
     categoryFilters = settingsRows[0].category_filters || {};
@@ -779,6 +795,7 @@ async function loadFromSupabase(){
     distribuicaoOfertas = settingsRows[0].distribuicao_ofertas || distribuicaoOfertas;
     distribuicaoDizimos = settingsRows[0].distribuicao_dizimos || distribuicaoDizimos;
     adiantamentos = settingsRows[0].adiantamentos || {};
+    importHistorico = settingsRows[0].import_log || {};
   }
 }
 
@@ -2856,6 +2873,7 @@ const IMPORT_MODELS = [
   { type:'fidelidade',   nome:'Fidelidade — Dizimistas e Ofertantes', onde:'Fidelidade › Extrato do Dizimista e Ofertante', aceita:'Período todo ou um mês', campo:'doadores' },
   { type:'fidelidade_igreja', nome:'Fidelidade da Igreja', onde:'Fidelidade › Fidelidade da Igreja (cargo/idade)', aceita:'Foto atual da congregação', campo:null }
 ];
+
 let importExpected = null; // tipo da caixa em que o arquivo foi solto (null = detectar sozinho)
 let importItems = [];
 let importSeq = 0;
@@ -3129,6 +3147,8 @@ async function importSendAll(){
     try{
       await importSendItem(it);
       it.status = 'enviado'; ok++;
+      importHistorico[it.type] = { em: new Date().toISOString(), arquivo: it.name, meses: it.months.length ? [it.months[0], it.months[it.months.length-1]] : [] };
+      try{ await sbFetch('app_settings?id=eq.1', { method:'PATCH', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({ import_log: importHistorico }) }); }catch(e){ console.error('import_log', e); }
       importLog('✓ ' + it.name + ' — ' + IMPORT_TYPE_LABEL[it.type] + (it.months.length?(' ('+importMesesTexto(it.months)+')'):'') + (it.note?(' — '+it.note):''), 'var-up');
     }catch(err){
       it.status = 'erro'; it.error = 'Falha ao enviar: ' + err.message;
@@ -3145,6 +3165,13 @@ async function importSendAll(){
   }
 }
 
+function importUltimoEnvio(type){
+  const h = importHistorico[type];
+  const em = (h && h.em) || (type==='adiantamento' && adiantamentos && adiantamentos.atualizadoEm) || null;
+  if(!em) return null;
+  const d = new Date(em);
+  return d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
 function importExpectedMonth(){ const ks = getSortedMonthKeys(); return ks[ks.length-1] || null; }
 function importModelKeys(m){
   return getSortedMonthKeys().filter(k=>state[k] && state[k][m.campo] && (Array.isArray(state[k][m.campo]) ? state[k][m.campo].length : Object.keys(state[k][m.campo]).length));
@@ -3161,16 +3188,16 @@ function importChecklistHtml(){
   const rows = IMPORT_MODELS.filter(m=>m.campo).map(m=>{
     const falta = importModelFalta(m), n = importModelKeys(m).length;
     const st = !n ? '<span class="orange-txt">nunca enviado</span>' : (falta.length ? '<span class="orange-txt">falta '+falta.map(monthLabel).join(', ')+'</span>' : '<span class="var-up">em dia</span>');
-    return '<tr><td style="text-align:left;">'+escapeHtml(m.nome)+'</td><td>'+st+'</td></tr>';
+    return '<tr><td style="text-align:left;">'+escapeHtml(m.nome)+'</td><td style="text-align:left;">'+st+'</td><td style="text-align:left;">'+(importUltimoEnvio(m.type)||'<span class="muted">sem data registrada</span>')+'</td></tr>';
   });
-  return '<p class="muted" style="margin-top:14px;"><b>Para fechar '+monthLabel(e)+' eu espero:</b> um arquivo de cada modelo abaixo (os de período todo cobrem tudo de uma vez; Saldos por Departamento precisa do mês '+monthLabel(e)+' separado).</p><div class="table-scroll"><table><thead><tr><th style="text-align:left;">Modelo</th><th style="text-align:left;">Situação no painel</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+  return '<p class="muted" style="margin-top:14px;"><b>Para fechar '+monthLabel(e)+' eu espero:</b> um arquivo de cada modelo abaixo (os de período todo cobrem tudo de uma vez; Saldos por Departamento precisa do mês '+monthLabel(e)+' separado).</p><div class="table-scroll"><table><thead><tr><th style="text-align:left;">Modelo</th><th style="text-align:left;">Situação no painel</th><th style="text-align:left;">Último upload</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
 }
 function importCardStatus(m){
   if(m.type==='adiantamento'){
     const a = adiantamentos && adiantamentos.itens ? adiantamentos : null;
     if(!a) return '<span class="orange-txt">Nunca enviado</span>';
     const ab = a.itens.filter(i=>i.aberto).length;
-    return 'Último envio: '+(a.atualizadoEm?new Date(a.atualizadoEm).toLocaleDateString('pt-BR'):'—')+' · '+a.itens.length+' itens, '+ab+' em aberto';
+    return 'Último upload: '+(importUltimoEnvio('adiantamento')||'—')+' · '+a.itens.length+' itens, '+ab+' em aberto';
   }
   if(m.type==='fidelidade_igreja'){
     return '<span class="muted">Opcional — cargo/idade por pessoa</span>';
@@ -3178,7 +3205,7 @@ function importCardStatus(m){
   const keys = importModelKeys(m);
   if(!keys.length) return '<span class="orange-txt">Nunca enviado</span>';
   const falta = importModelFalta(m);
-  return 'Carregado: '+importMesesTexto(keys)+'<br>'+(falta.length ? '<span class="orange-txt">⚠ Falta: '+falta.map(monthLabel).join(', ')+'</span>' : '<span class="var-up">✓ Em dia até '+monthLabel(importExpectedMonth())+'</span>');
+  return 'Carregado: '+importMesesTexto(keys)+'<br>Último upload: '+(importUltimoEnvio(m.type)||'<span class="muted">sem data registrada</span>')+'<br>'+(falta.length ? '<span class="orange-txt">⚠ Falta: '+falta.map(monthLabel).join(', ')+'</span>' : '<span class="var-up">✓ Em dia até '+monthLabel(importExpectedMonth())+'</span>');
 }
 function renderImportCards(){
   const g = document.getElementById('impGrid');
@@ -3559,7 +3586,7 @@ function renderAnDoadores(field){
   const cols = [
     { key:'nome', label:'Nome', left:true, format:r=>escapeHtml(r.nome||'—') },
     { key:'seg', label:'Perfil', left:true, format:r=>'<span class="'+(r.seg==='Parou'?'var-down':(r.seg==='Fiel'?'var-up':''))+'">'+r.seg+'</span>' },
-    { key:'nMeses', label:'Meses', format:r=>r.nMeses+' de '+base.length },
+    { key:'nMeses', label:'Meses com contribuição (frequência)', format:r=>r.nMeses+' de '+base.length+' <span class="muted">('+Math.round(r.freq*100)+'%)</span>', sortValue:r=>r.nMeses },
     { key:'mediaMes', label:'Média nos meses que contribuiu', format:r=>num(r.mediaMes) },
     { key:'total', label:'Total no período', format:r=>num(r.total) },
     { key:'ultima', label:'Última vez', format:r=>r.ultima?toBrDate(r.ultima):'—' }
@@ -3846,7 +3873,7 @@ let inDeptSort = { key:'saldo', dir:'asc', onChange:()=>renderInicio() };
 (function wireInicio(){
   document.getElementById('inMesSelect').addEventListener('change', renderInicio);
 })();
-function renderInicioAll(){ renderInicioSelect(); renderInicio(); renderTabStrips(); }
+function renderInicioAll(){ renderInicioSelect(); renderInicio(); renderTabStrips(); renderGlossario(); }
 
 /* Faixa de contexto no topo das abas de detalhe: mesmos números-chave do Início, para o mês escolhido na própria aba. */
 function inStrip(items){ return items.map(i=>'<span class="in-st"><span class="muted">'+i[0]+'</span> <b>'+i[1]+'</b></span>').join(''); }
@@ -3910,6 +3937,28 @@ renderTabStrips = function(){ _renderTabStrips(); renderTabReady(); };
     p.insertBefore(bar, p.firstChild);
   });
 })();
+
+/* ===== Como ler este painel (definições) — para quem for ver a página ===== */
+const IN_DEFINICOES = [
+  ['Caixa', 'Soma do saldo final de todos os departamentos no mês. É o dinheiro da igreja (confere com o saldo das contas no Movimento Financeiro).'],
+  ['Dízimos', 'Total de dízimos do mês. Vão 100% para a Associação (repasse): não são Entrada da igreja local.'],
+  ['Ofertas', 'Total de ofertas do mês (Ofertas Voluntárias/Pacto, Oferta Departamentos, Ofertas Igreja e outras). Cada categoria fica com 100% ou só uma parte na igreja.'],
+  ['Entradas', 'A parte das Ofertas que fica na igreja local (por exemplo 60% de Ofertas Igreja). Não inclui Dízimos nem Subvenções.'],
+  ['Despesas (Saídas)', 'Tudo o que a igreja gastou no mês, conforme o extrato de despesas e o resumo financeiro.'],
+  ['Resultado', 'Entradas menos Despesas do mês. Negativo = gastamos mais do que ficou de oferta.'],
+  ['Subvenções', 'Recursos recebidos de fora (convênios/apoios). Não são Entrada e ficam fora de Ofertas, Entradas e Resultado; aparecem em separado na aba Análises.'],
+  ['Mês típico', 'Mediana das despesas dos últimos 12 meses fechados. Usamos a mediana para que uma despesa extraordinária não distorça.'],
+  ['Meses de reserva', 'Caixa dividido pelo mês típico de despesas: por quantos meses o caixa aguenta.'],
+  ['Adiantamento em aberto', 'Dinheiro entregue a alguém para uma compra que ainda não teve o acerto (nota fiscal ou devolução) lançado.'],
+  ['Mês em andamento', 'O mês corrente: os números ainda estão incompletos e podem mudar até o fim do mês.'],
+  ['Perfil do dizimista/ofertante', 'Fiel: contribuiu em 75% ou mais dos meses do período. Regular: 40 a 74%. Esporádico: menos de 40%. Parou: contribuía (3 meses ou mais) e não aparece nos 3 últimos meses. Mede constância, não valor.'],
+  ['Recorrente', 'Conta de despesa que aparece em pelo menos metade dos meses do período (e em no mínimo 3 meses), como água, luz ou parcela.']
+];
+function renderGlossario(){
+  const el = document.getElementById('inGlossario');
+  if(!el) return;
+  el.innerHTML = '<table class="in-def-t"><tbody>'+IN_DEFINICOES.map(d=>'<tr><td><b>'+escapeHtml(d[0])+'</b></td><td>'+escapeHtml(d[1])+'</td></tr>').join('')+'</tbody></table>';
+}
 
 /* ===================== Início ===================== */
 function startApp(){
