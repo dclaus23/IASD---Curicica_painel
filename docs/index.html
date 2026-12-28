@@ -159,6 +159,8 @@
   .in-go{cursor:pointer;transition:.15s;} .in-go:hover{box-shadow:0 3px 10px rgba(14,40,65,.18);transform:translateY(-1px);}
   .in-more{font-size:11px;font-weight:700;color:var(--blue);margin-top:6px;}
   .in-back{margin:2px 0 -14px;} .in-back a{font-size:13px;font-weight:700;color:var(--blue);text-decoration:none;} .in-back a:hover{text-decoration:underline;}
+  .in-strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;} .in-st{background:#fff;border:1px solid var(--border);border-radius:999px;padding:4px 14px;font-size:13px;}
+  .in-back{margin:2px 0 -14px;}
 </style>
 </head>
 <body>
@@ -603,6 +605,7 @@
     <section>
       <h2 style="border:none;margin:0 0 4px;padding:0;">Importar arquivos do ACMS</h2>
       <p class="muted">Cada caixa abaixo é um relatório do ACMS: solte (ou clique e escolha) o .xlsx na caixa certa. O painel confere se o arquivo é mesmo daquele modelo, mostra o que entendeu e só grava depois que você clicar em <b>Enviar</b>. Enviar de novo um mês que já existe <b>substitui</b> aquele tipo de dado naquele mês (igual ao vigia de pasta).</p>
+      <div id="impChecklist"></div>
       <div class="imp-grid" id="impGrid"></div>
       <input type="file" id="importFileInput" accept=".xlsx" multiple style="display:none;">
       <p class="muted" style="margin-top:10px;">Não sabe qual é? <a href="#" id="importAny">Escolha vários arquivos de uma vez</a> e eu descubro o modelo pelo cabeçalho.</p>
@@ -3141,6 +3144,26 @@ async function importSendAll(){
   }
 }
 
+function importExpectedMonth(){ const ks = getSortedMonthKeys(); return ks[ks.length-1] || null; }
+function importModelKeys(m){
+  return getSortedMonthKeys().filter(k=>state[k] && state[k][m.campo] && (Array.isArray(state[k][m.campo]) ? state[k][m.campo].length : Object.keys(state[k][m.campo]).length));
+}
+// meses que eu esperaria ter para esse modelo: do primeiro mês carregado até o último mês do painel (buracos + o mês mais recente)
+function importModelFalta(m){
+  const have = new Set(importModelKeys(m)); const all = getSortedMonthKeys();
+  if(!have.size) return [];
+  const first = all.find(k=>have.has(k));
+  return all.filter(k=>k>=first && !have.has(k));
+}
+function importChecklistHtml(){
+  const e = importExpectedMonth(); if(!e) return '';
+  const rows = IMPORT_MODELS.filter(m=>m.campo).map(m=>{
+    const falta = importModelFalta(m), n = importModelKeys(m).length;
+    const st = !n ? '<span class="orange-txt">nunca enviado</span>' : (falta.length ? '<span class="orange-txt">falta '+falta.map(monthLabel).join(', ')+'</span>' : '<span class="var-up">em dia</span>');
+    return '<tr><td style="text-align:left;">'+escapeHtml(m.nome)+'</td><td>'+st+'</td></tr>';
+  });
+  return '<p class="muted" style="margin-top:14px;"><b>Para fechar '+monthLabel(e)+' eu espero:</b> um arquivo de cada modelo abaixo (os de período todo cobrem tudo de uma vez; Saldos por Departamento precisa do mês '+monthLabel(e)+' separado).</p><div class="table-scroll"><table><thead><tr><th style="text-align:left;">Modelo</th><th style="text-align:left;">Situação no painel</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+}
 function importCardStatus(m){
   if(m.type==='adiantamento'){
     const a = adiantamentos && adiantamentos.itens ? adiantamentos : null;
@@ -3151,13 +3174,15 @@ function importCardStatus(m){
   if(m.type==='fidelidade_igreja'){
     return '<span class="muted">Opcional — cargo/idade por pessoa</span>';
   }
-  const keys = getSortedMonthKeys().filter(k=>state[k] && state[k][m.campo] && (Array.isArray(state[k][m.campo]) ? state[k][m.campo].length : Object.keys(state[k][m.campo]).length));
+  const keys = importModelKeys(m);
   if(!keys.length) return '<span class="orange-txt">Nunca enviado</span>';
-  return 'Carregado: '+importMesesTexto(keys);
+  const falta = importModelFalta(m);
+  return 'Carregado: '+importMesesTexto(keys)+'<br>'+(falta.length ? '<span class="orange-txt">⚠ Falta: '+falta.map(monthLabel).join(', ')+'</span>' : '<span class="var-up">✓ Em dia até '+monthLabel(importExpectedMonth())+'</span>');
 }
 function renderImportCards(){
   const g = document.getElementById('impGrid');
   if(!g) return;
+  const ck = document.getElementById('impChecklist'); if(ck) ck.innerHTML = importChecklistHtml();
   g.innerHTML = IMPORT_MODELS.map(m=>'<div class="imp-card" tabindex="0" data-imp-type="'+m.type+'">'
     +'<span class="m">'+escapeHtml(m.aceita)+'</span>'
     +'<div class="t">'+escapeHtml(m.nome)+'</div>'
@@ -3668,7 +3693,24 @@ function inCmp(cur, prevV, prevLabel, goodUp){
   const cls = (!up&&!down) ? 'muted' : (good ? 'var-up' : 'var-down');
   return '<span class="'+cls+'">'+(up?'▲ ':down?'▼ ':'= ')+pctAbs(p)+'</span> <span class="muted">vs '+prevLabel+'</span>';
 }
-function goTab(id){ const b = document.querySelector('.tab-btn[data-tab="'+id+'"]'); if(b){ b.click(); window.scrollTo({top:0,behavior:'smooth'}); } }
+const IN_MONTH_SELECTS = ['finMonthSelect','deptMonthSelect','despesasLancMonthSelect','doadoresMonthSelect','fidAnchorMonthSelect','despMMCurSelect'];
+// Navega para a aba de detalhe levando o contexto: o mês que estava no Início e, se vier, o departamento (filtra a aba Despesas).
+function goTab(id, opts){
+  opts = opts || {};
+  if(opts.month && id!=='tab-importar' && id!=='tab-analises'){
+    IN_MONTH_SELECTS.forEach(sid=>{
+      const el = document.getElementById(sid);
+      if(el && Array.from(el.options).some(o=>o.value===opts.month)){ el.value = opts.month; el.dispatchEvent(new Event('change')); }
+    });
+  }
+  if(opts.dept && id==='tab-despesas'){
+    despMMFiltro.departamento = new Set([opts.dept]);
+    try{ renderDespMMFiltroBotoes(); renderDespMMTodosPaineis(); }catch(e){}
+    renderDespMM();
+  }
+  const b = document.querySelector('.tab-btn[data-tab="'+id+'"]');
+  if(b){ b.click(); window.scrollTo({top:0,behavior:'smooth'}); }
+}
 function inKpi(label, valHtml, color, subs, go){
   return '<div class="kpi in-go '+color+'" data-go="'+(go||'')+'" title="Clique para ver o detalhe" style="min-width:170px;"><div class="label">'+label+'</div><div class="value" style="font-size:22px;">'+valHtml+'</div>'
     + subs.filter(Boolean).map(s=>'<div style="font-size:12px;">'+s+'</div>').join('') + (go?'<div class="in-more">ver detalhe →</div>':'') + '</div>';
@@ -3715,7 +3757,7 @@ function renderInicio(){
     inKpi('Resultado (Entradas − Despesas)', res==null?'—':brl(res), res!=null&&res<0?'red':'green', [ res!=null? '<span class="muted">'+(res<0?'gastamos mais do que ficou':'sobrou no mês')+'</span>':'' ], 'tab-analises')
   ].join('');
 
-  wrap.querySelectorAll('.in-go').forEach(c=>c.addEventListener('click',()=>{ const g=c.getAttribute('data-go'); if(g) goTab(g); }));
+  wrap.querySelectorAll('.in-go').forEach(c=>c.addEventListener('click',()=>{ const g=c.getAttribute('data-go'); if(g) goTab(g,{month:k}); }));
   /* ---- respostas prontas ---- */
   const deps = (s.departments||[]);
   const neg = deps.filter(d=>d.saldoFinal<-0.005).sort((a,b)=>a.saldoFinal-b.saldoFinal);
@@ -3738,7 +3780,7 @@ function renderInicio(){
   try{ const ks = inKeys().filter(x=>x<=k).slice(-12); alertas = anAlertas(ks).sort((a,b)=>a.sev-b.sev).slice(0,3); }catch(e){ console.error('início alertas', e); }
 
   const Q = [];
-  const QGO = { 'Quanto temos em caixa?':'tab-departamentos','Quanto entrou de dízimo e de oferta?':'tab-doadores','Quanto gastamos?':'tab-despesas','Estamos no azul ou no vermelho?':'tab-financeiro','Quanto tempo o caixa aguenta?':'tab-analises','Qual departamento mais gasta?':'tab-departamentos','Quantos dizimistas e ofertantes?':'tab-doadores','Recebemos subvenção?':'tab-analises','Há adiantamento pendente?':'tab-importar','O caixa bate com o banco?':'tab-importar','O que merece atenção?':'tab-analises' };
+  const QGO = { 'Quanto temos em caixa?':'tab-departamentos','Quanto entrou de dízimo e de oferta?':'tab-doadores','Quanto gastamos?':'tab-despesas','Estamos no azul ou no vermelho?':'tab-financeiro','Quanto tempo o caixa aguenta?':'tab-analises','Qual departamento mais gasta?':'tab-despesas','Quantos dizimistas e ofertantes?':'tab-doadores','Recebemos subvenção?':'tab-analises','Há adiantamento pendente?':'tab-importar','O caixa bate com o banco?':'tab-importar','O que merece atenção?':'tab-analises' };
   Q.push(['Quanto temos em caixa?', saldo==null?'Sem saldo dos departamentos neste mês.' :
     '<b>'+brl(saldo)+'</b> somando o saldo final de todos os departamentos em '+L(k)+'.'+(neg.length?' <span class="var-down">'+neg.length+' departamento(s) no negativo: '+neg.slice(0,3).map(d=>escapeHtml(d.nome)+' '+brl(d.saldoFinal,0)).join(', ')+(neg.length>3?'…':'')+'.</span>':' Nenhum departamento no negativo.')]);
   Q.push(['Quanto entrou de dízimo e de oferta?', '<b>Dízimos '+brl(diz||0)+'</b> e <b>Ofertas '+brl(of||0)+'</b> em '+L(k)+'. Em '+ano+' até aqui: Dízimos '+brl(ytdD.total)+' e Ofertas '+brl(ytdO.total)+'. Das ofertas, <b>'+brl(ent||0)+'</b> ficam na igreja (Entradas); o dízimo é repassado.']);
@@ -3752,7 +3794,7 @@ function renderInicio(){
   Q.push(['O caixa bate com o banco?', mov==null? 'Suba o Movimento Financeiro na aba Importar para comparar.' : (Math.abs((saldo||0)-mov.total)<1 ? '<span class="var-up">Sim.</span> Contas somam '+brl(mov.total)+' e os departamentos '+brl(saldo||0)+'.' : '<span class="var-down">Diferença de '+brl(round2((saldo||0)-mov.total))+'</span>: departamentos '+brl(saldo||0)+' × contas '+brl(mov.total)+' ('+mov.contas.map(c=>escapeHtml(c.nome)+' '+brl(c.saldo,0)).join(' · ')+'). Confira se os dois relatórios foram exportados no mesmo dia.')]);
   Q.push(['O que merece atenção?', alertas.length? '<ul style="margin:4px 0 0 18px;padding:0;">'+alertas.map(a=>'<li>'+escapeHtml(a.title)+'</li>').join('')+'</ul>' : 'Nada digno de nota.']);
   document.getElementById('inRespostas').innerHTML = Q.map(q=>'<div class="in-q in-go" data-go="'+(QGO[q[0]]||'')+'" title="Clique para ver o detalhe"><div class="in-q-t">'+q[0]+'</div><div class="in-q-r">'+q[1]+'</div></div>').join('');
-  document.querySelectorAll('#inRespostas .in-go').forEach(c=>c.addEventListener('click',()=>{ const g=c.getAttribute('data-go'); if(g) goTab(g); }));
+  document.querySelectorAll('#inRespostas .in-go').forEach(c=>c.addEventListener('click',()=>{ const g=c.getAttribute('data-go'); const q=c.querySelector('.in-q-t').textContent; if(g) goTab(g, { month:k, dept: (q==='Qual departamento mais gasta?' && deptMax && deptMax.despesas) ? deptMax.nome : null }); }));
 
   /* ---- gráficos 12 meses ---- */
   const ks = inKeys().filter(x=>x<=k).slice(-12);
@@ -3784,6 +3826,10 @@ function renderInicio(){
   ];
   renderSortableTable('inDeptWrap', cols, rows, inDeptSort, '<tr style="font-weight:800;border-top:2px solid var(--navy);"><td style="text-align:left;">Total</td><td>'+num(sum(rows.map(r=>r.saldo)))+'</td><td>'+num(sum(rows.map(r=>r.oferta)))+'</td><td>'+num(sum(rows.map(r=>r.desp)))+'</td></tr>');
 
+  document.querySelectorAll('#inDeptWrap tbody tr').forEach(tr=>{
+    tr.style.cursor='pointer'; tr.title='Clique para ver as despesas deste departamento';
+    tr.addEventListener('click', ()=>{ const nome = tr.children[0].textContent.trim(); if(nome && nome!=='Total') goTab('tab-despesas',{ month:k, dept:nome }); });
+  });
   /* ---- conferência de caixa ---- */
   const cx = document.getElementById('inCaixaReal');
   if(mov){
@@ -3798,7 +3844,23 @@ let inDeptSort = { key:'saldo', dir:'asc', onChange:()=>renderInicio() };
 (function wireInicio(){
   document.getElementById('inMesSelect').addEventListener('change', renderInicio);
 })();
-function renderInicioAll(){ renderInicioSelect(); renderInicio(); }
+function renderInicioAll(){ renderInicioSelect(); renderInicio(); renderTabStrips(); }
+
+/* Faixa de contexto no topo das abas de detalhe: mesmos números-chave do Início, para o mês escolhido na própria aba. */
+function inStrip(items){ return items.map(i=>'<span class="in-st"><span class="muted">'+i[0]+'</span> <b>'+i[1]+'</b></span>').join(''); }
+function renderTabStrips(){
+  const set = (id, html)=>{ const el = document.getElementById(id); if(el) el.innerHTML = html; };
+  const mk = id=>{ const e=document.getElementById(id); return e && e.value && state[e.value] ? e.value : null; };
+  let k = mk('finMonthSelect');
+  set('stripFin', k ? inStrip([['Entradas '+monthLabel(k), brl(inEntrada(k)||0)],['Despesas', brl(inDespesa(k)||0)],['Resultado', brl(round2((inEntrada(k)||0)-(inDespesa(k)||0)))],['Dízimos (repasse)', brl(inDizimo(k)||0)]]) : '');
+  k = mk('deptMonthSelect');
+  set('stripDept', k ? inStrip([['Caixa em '+monthLabel(k), brl(inSaldo(k)||0)],['Departamentos no negativo', String((state[k].departments||[]).filter(d=>d.saldoFinal<-0.005).length)],['Oferta direta', brl(sum((state[k].departments||[]).map(d=>d.ofertaDireta)))]]) : '');
+  k = mk('despesasLancMonthSelect');
+  set('stripDesp', k ? inStrip([['Despesas '+monthLabel(k), brl(inDespesa(k)||0)],['Média 12 meses', brl(inMediaDesp(k)||0)],['Lançamentos', String((state[k].despesasLancamentos||[]).length)]]) : '');
+  k = mk('doadoresMonthSelect');
+  set('stripDoad', k ? inStrip([['Dízimos '+monthLabel(k), brl(inDizimo(k)||0)],['Ofertas', brl(inOferta(k)||0)],['Dizimistas', String(((state[k].doadores||{}).dizimistasList||[]).length)],['Ofertantes', String(((state[k].doadores||{}).ofertantesList||[]).length)]]) : '');
+}
+['finMonthSelect','deptMonthSelect','despesasLancMonthSelect','doadoresMonthSelect'].forEach(id=>document.getElementById(id).addEventListener('change', renderTabStrips));
 
 // Barra "← Início" no topo de todas as outras abas: cada detalhe sempre leva de volta à visão geral.
 (function wireVoltarInicio(){
@@ -3806,7 +3868,8 @@ function renderInicioAll(){ renderInicioSelect(); renderInicio(); }
     if(p.id==='tab-inicio') return;
     const bar = document.createElement('div');
     bar.className = 'in-back';
-    bar.innerHTML = '<a href="#" role="button">← Voltar ao Início</a>';
+    const sid = {'tab-financeiro':'stripFin','tab-departamentos':'stripDept','tab-despesas':'stripDesp','tab-doadores':'stripDoad'}[p.id];
+    bar.innerHTML = '<a href="#" role="button">← Voltar ao Início</a>' + (sid ? '<div class="in-strip" id="'+sid+'"></div>' : '');
     bar.querySelector('a').addEventListener('click', e=>{ e.preventDefault(); goTab('tab-inicio'); });
     p.insertBefore(bar, p.firstChild);
   });
