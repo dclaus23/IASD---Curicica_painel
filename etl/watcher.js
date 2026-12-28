@@ -8,7 +8,7 @@ const path = require("path");
 const chokidar = require("chokidar");
 const { createClient } = require("@supabase/supabase-js");
 const {
-  detectFileType, parseDepartmentFile, parseTreasuryFile, parseDespesasFile, parseFidelidadeFile, parse7MeFile,
+  detectFileType, parseDepartmentFile, parseTreasuryFileByMonth, parseDespesasFile, parseFidelidadeFile, parse7MeFile,
   parseFidelidadeIgrejaFile, suggestClassification, round2,
 } = require("./parse");
 
@@ -97,30 +97,33 @@ async function processFile(filePath) {
       await saveMonthRow(parsed.monthKey, existing);
       log(`✓ Departamentos de ${parsed.monthKey} atualizados (${parsed.departments.length} departamentos) — de "${filename}"`);
     } else if (type === "treasury") {
-      const parsed = parseTreasuryFile(filePath);
-      if (!parsed?.monthKey) { log(`⚠ Não consegui identificar o mês em "${filename}".`); return; }
+      // Suporta export empilhado (vários meses no mesmo arquivo) e de um mês só.
+      const byMonthRows = parseTreasuryFileByMonth(filePath);
+      if (!byMonthRows || Object.keys(byMonthRows).length === 0) { log(`⚠ Não consegui identificar o mês em "${filename}".`); return; }
 
       const { registry, filters, percentages } = await getSettings();
       let changed = false;
-      parsed.categoriaRows.forEach((r) => {
+      Object.values(byMonthRows).flat().forEach((r) => {
         if (!registry[r.codigo]) { registry[r.codigo] = { codigo: r.codigo, nome: r.nome, grupoOriginal: r.grupo }; changed = true; }
         if (filters[r.codigo] === undefined) { filters[r.codigo] = suggestClassification(r.nome, r.grupo); changed = true; }
       });
       if (changed) await saveSettings(registry, filters);
 
-      const { entrada, saida } = computeEntradaSaida(parsed.categoriaRows, filters, percentages);
-      const existing = await getMonthRow(parsed.monthKey);
-      existing.categoriaRows = parsed.categoriaRows;
-      existing.entrada = entrada;
-      existing.saida = saida;
-      existing.source = "ACMS (resumo tesouraria, categorias filtradas)";
-      await saveMonthRow(parsed.monthKey, existing);
-      log(`✓ Resumo financeiro de ${parsed.monthKey} atualizado — Entradas R$ ${entrada.toFixed(2)} · Saídas R$ ${saida.toFixed(2)} — de "${filename}"`);
-
-      if (existing.despesasConferencia !== undefined) {
-        const diff = round2(saida - existing.despesasConferencia);
-        if (Math.abs(diff) < 0.05) log(`✓ Saídas de ${parsed.monthKey} conferem com o extrato de despesas.`);
-        else log(`⚠ Saídas de ${parsed.monthKey}: resumo financeiro tem R$ ${saida.toFixed(2)}, mas o extrato de despesas soma R$ ${existing.despesasConferencia.toFixed(2)} — diferença de R$ ${diff.toFixed(2)}. Vale conferir.`);
+      for (const monthKey of Object.keys(byMonthRows).sort()) {
+        const categoriaRows = byMonthRows[monthKey];
+        const { entrada, saida } = computeEntradaSaida(categoriaRows, filters, percentages);
+        const existing = await getMonthRow(monthKey);
+        existing.categoriaRows = categoriaRows;
+        existing.entrada = entrada;
+        existing.saida = saida;
+        existing.source = "ACMS (resumo tesouraria, categorias filtradas)";
+        await saveMonthRow(monthKey, existing);
+        log(`✓ Resumo financeiro de ${monthKey} atualizado — Entradas R$ ${entrada.toFixed(2)} · Saídas R$ ${saida.toFixed(2)} — de "${filename}"`);
+        if (existing.despesasConferencia !== undefined) {
+          const diff = round2(saida - existing.despesasConferencia);
+          if (Math.abs(diff) < 0.05) log(`✓ Saídas de ${monthKey} conferem com o extrato de despesas.`);
+          else log(`⚠ Saídas de ${monthKey}: resumo financeiro tem R$ ${saida.toFixed(2)}, mas o extrato de despesas soma R$ ${existing.despesasConferencia.toFixed(2)} — diferença de R$ ${diff.toFixed(2)}. Vale conferir.`);
+        }
       }
     } else if (type === "despesas") {
       const byMonth = parseDespesasFile(filePath);

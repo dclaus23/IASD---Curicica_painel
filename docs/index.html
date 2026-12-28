@@ -641,6 +641,7 @@ let distribuicaoOfertas = { igrejaLocal:60, ag:20, ars:14, useb:3.6, dsa:2.4 };
 // "igrejaLocal" aqui, e sim "campoLocal" (a Associação em si).
 let distribuicaoDizimos = { campoLocal:68, useb:10, dsa:10, educacaoArs:5, ensinoSuperior:1.5, ipae:2, publicacoes:1, novoTempo:2.5 };
 let charts = {};
+let adiantamentos = {};
 
 /* ===================== Autenticação (Supabase Auth, via REST simples) ===================== */
 // O painel exige login (e-mail/senha cadastrados no Supabase Auth). Sem sessão
@@ -719,7 +720,7 @@ async function loadFromSupabase(){
   rows.forEach(r => { newState[r.month_key] = r.data; });
   state = newState;
 
-  const settingsRows = await sbFetch('app_settings?select=category_registry,category_filters,category_percentages,category_percentages_fidelidade,despesas_classificacao,fidelidade_pessoas,distribuicao_ofertas,distribuicao_dizimos&id=eq.1');
+  const settingsRows = await sbFetch('app_settings?select=category_registry,category_filters,category_percentages,category_percentages_fidelidade,despesas_classificacao,fidelidade_pessoas,distribuicao_ofertas,distribuicao_dizimos,adiantamentos&id=eq.1');
   if(settingsRows && settingsRows[0]){
     categoryRegistry = settingsRows[0].category_registry || {};
     categoryFilters = settingsRows[0].category_filters || {};
@@ -729,6 +730,7 @@ async function loadFromSupabase(){
     fidelidadePessoas = settingsRows[0].fidelidade_pessoas || {};
     distribuicaoOfertas = settingsRows[0].distribuicao_ofertas || distribuicaoOfertas;
     distribuicaoDizimos = settingsRows[0].distribuicao_dizimos || distribuicaoDizimos;
+    adiantamentos = settingsRows[0].adiantamentos || {};
   }
 }
 
@@ -2346,7 +2348,7 @@ document.getElementById('authForm').addEventListener('submit', async (e)=>{
   }
 });
 
-/* ===== Leitores dos arquivos do ACMS (porte de etl/parse.js para o navegador) ===== */
+/* ===== Leitores dos arquivos do ACMS (porte de etl/parse.js para o navegador — gerado, não editar à mão) ===== */
 const ACMSParse = (function(){
 
 function round2(n) { return Math.round(n * 100) / 100; }
@@ -2368,6 +2370,12 @@ function is7MeSheet(header) {
 }
 function isFidelidadeIgrejaSheet(header) {
   return header.includes("MEMBER NAME") && header.includes("OCCUPATION NAME");
+}
+function isMovimentoSheet(header) {
+  return header.includes("Remessa") && header.includes("Saldo") && header.includes("Descrição") && header.includes("Período");
+}
+function isAdiantamentoSheet(header) {
+  return header.includes("SUB ITEM") && header.includes("ACTUAL TOTAL ADVANCE BALANCE");
 }
 function monthKeyFromFilename(name) {
   const m = name.match(/^(\d{4})-(\d{2})/);
@@ -2391,6 +2399,8 @@ function detectFileType(wb) {
   if (isFidelidadeSheet(header)) return "fidelidade";
   if (is7MeSheet(header)) return "7me";
   if (isFidelidadeIgrejaSheet(header)) return "fidelidade_igreja";
+  if (isMovimentoSheet(header)) return "movimento";
+  if (isAdiantamentoSheet(header)) return "adiantamento";
   return null;
 }
 
@@ -2456,6 +2466,105 @@ function parseTreasuryFile(wb) {
     });
   }
   return { monthKey, categoriaRows };
+}
+
+// Resumo financeiro EMPILHADO: um export pode trazer vários meses (coluna "Período"
+// = "AAAA / MM", mais uma linha "Total" que ignoramos). Devolve { "AAAA-MM": categoriaRows[] }.
+function parseTreasuryFileByMonth(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  const header = rows[0];
+  if (!isTreasurySheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+  const byMonth = {};
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+    const periodo = row[idx["Período"]];
+    if (periodo === "Total" || !periodo) continue;
+    const m = String(periodo).match(/(\d{4})\s*\/\s*(\d{2})/);
+    if (!m) continue;
+    const monthKey = `${m[1]}-${m[2]}`;
+    if (!byMonth[monthKey]) byMonth[monthKey] = [];
+    byMonth[monthKey].push({
+      codigo: String(row[idx["Código de Categoria"]]),
+      nome: row[idx["Nome da Categoria"]],
+      grupo: row[idx["Dados de Grupo"]],
+      valor: round2(Number(row[idx["Valor Total"]]) || 0),
+      igrejaLocal: round2(Number(row[idx["Igreja Local"]]) || 0),
+      sete7me: round2(Number(row[idx["ONLINE VALUE"]]) || 0),
+    });
+  }
+  return byMonth;
+}
+
+// Movimento Financeiro: extrato bancário/caixa por CONTA, empilhado (uma seção por
+// conta, cabeçalho "Conta: ..." com o Saldo Inicial, linhas por lançamento e uma linha
+// de total). Resumimos por mês e por conta: entradas, saídas, rendimentos e saldo final.
+// ATENÇÃO: transferências entre contas aparecem como saída numa e entrada na outra —
+// somar "entradas" de todas as contas NÃO é receita da igreja.
+function parseMovimentoFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+  const header = rows[0];
+  if (!isMovimentoSheet(header)) return null;
+  const byMonth = {}; // monthKey -> { conta -> {...} }
+  let conta = null, saldoCorrente = 0;
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row) continue;
+    if (typeof row[0] === "string" && row[0].startsWith("Conta:")) {
+      conta = row[0].replace(/^Conta:\s*/, "").replace(/\s*\(.*\)\s*$/, "").replace(/\s*-\s*#\d+\s*$/, "").trim();
+      saldoCorrente = Number(row[6]) || 0;
+      continue;
+    }
+    const per = String(row[1] || "").match(/^(\d{1,2})\/(\d{4})$/);
+    if (!conta || !per) continue;
+    const monthKey = `${per[2]}-${per[1].padStart(2, "0")}`;
+    if (!byMonth[monthKey]) byMonth[monthKey] = {};
+    if (!byMonth[monthKey][conta]) byMonth[monthKey][conta] = { saldoInicial: saldoCorrente, entradas: 0, saidas: 0, rendimentos: 0, saldoFinal: saldoCorrente, lancamentos: 0 };
+    const c = byMonth[monthKey][conta];
+    const ent = Number(row[4]) || 0, sai = Number(row[5]) || 0;
+    c.entradas += ent; c.saidas += sai; c.lancamentos += 1;
+    if (/^rendimento/i.test(String(row[2] || ""))) c.rendimentos += ent;
+    if (row[6] !== null && row[6] !== undefined && row[6] !== "") { c.saldoFinal = Number(row[6]) || 0; saldoCorrente = c.saldoFinal; }
+  }
+  Object.values(byMonth).forEach((contas) => Object.values(contas).forEach((c) => {
+    c.saldoInicial = round2(c.saldoInicial); c.entradas = round2(c.entradas); c.saidas = round2(c.saidas);
+    c.rendimentos = round2(c.rendimentos); c.saldoFinal = round2(c.saldoFinal);
+  }));
+  return byMonth;
+}
+
+// Adiantamentos: ledger empilhado (Itens/SUB ITEM). Cada "item" é um adiantamento: a
+// saída (valor negativo) e os acertos/devoluções (positivos). Item com soma != 0 está
+// EM ABERTO. É uma foto completa do histórico — o arquivo novo substitui o anterior.
+function parseAdiantamentoFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+  const header = rows[0];
+  if (!isAdiantamentoSheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+  const itens = new Map();
+  let saldoPendente = 0;
+  const toIso = (d) => { const m = String(d || "").match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row[idx["Itens"]] === null || row[idx["Itens"]] === undefined) continue;
+    const id = row[idx["Itens"]];
+    if (!itens.has(id)) itens.set(id, { item: id, departamento: row[idx["Nome do Departamento"]] || "", pessoa: row[idx["PERSON NAME"]] || "", data: toIso(row[idx["Data"]]), descricao: row[idx["Descrição"]] || "", adiantado: 0, acertado: 0, lancamentos: [] });
+    const it = itens.get(id);
+    const v = Number(row[idx["Valor"]]) || 0;
+    if (v < 0) it.adiantado += -v; else it.acertado += v;
+    it.lancamentos.push({ data: toIso(row[idx["Data"]]), descricao: row[idx["Descrição"]] || "", valor: round2(v) });
+    const tot = row[idx["ACTUAL TOTAL ADVANCE BALANCE"]];
+    if (tot !== null && tot !== undefined && tot !== "") saldoPendente = Number(tot) || 0;
+  }
+  const lista = Array.from(itens.values()).map((it) => {
+    const saldo = round2(it.acertado - it.adiantado);
+    return { ...it, adiantado: round2(it.adiantado), acertado: round2(it.acertado), saldo, aberto: Math.abs(saldo) > 0.005 };
+  });
+  return { saldoPendente: round2(saldoPendente), itens: lista };
 }
 
 function suggestClassification(nome, grupo) {
@@ -2670,7 +2779,7 @@ function parseFidelidadeIgrejaFile(wb) {
 }
 
 
-  return { detectFileType, parseDepartmentFile, parseTreasuryFile, parseDespesasFile, parseFidelidadeFile, parse7MeFile, parseFidelidadeIgrejaFile, monthKeyFromFilename };
+  return { detectFileType, parseDepartmentFile, parseTreasuryFileByMonth, parseDespesasFile, parseFidelidadeFile, parse7MeFile, parseFidelidadeIgrejaFile, parseMovimentoFile, parseAdiantamentoFile, monthKeyFromFilename };
 })();
 
 /* ===================== Importar arquivos do ACMS pelo portal ===================== */
@@ -2679,6 +2788,8 @@ function parseFidelidadeIgrejaFile(wb) {
 const IMPORT_TYPE_LABEL = {
   department: 'Saldos por Departamento',
   treasury: 'Resumo Financeiro (categorias)',
+  movimento: 'Movimento Financeiro (contas)',
+  adiantamento: 'Adiantamentos (histórico)',
   despesas: 'Despesas (extrato)',
   fidelidade: 'Fidelidade — Dizimistas e Ofertantes',
   '7me': 'Dízimos e Ofertas 7Me',
@@ -2743,11 +2854,34 @@ function importParseItem(item){
     if(!mk){ item.status = 'precisa-mes'; item.error = 'O nome do arquivo não começa com AAAA-MM — escolha o mês abaixo.'; return; }
     const p = ACMSParse.parseDepartmentFile(item.wb, mk + '.xlsx');
     if(!p || p.error){ item.status = 'erro'; item.error = (p && p.error) || 'Falha ao ler.'; return; }
+    // Esse relatório não traz mês dentro do arquivo. Se alguém exportar o PERÍODO TODO, ele vem somado
+    // (sem quebra por mês) e gravar como "um mês" corromperia o painel — barramos pelo tamanho.
+    const despArq = sum(p.departments.map(d=>Math.abs(d.despesas||0)));
+    const maxMes = Math.max(0, ...Object.keys(state).map(k=>sum((state[k].departments||[]).map(d=>Math.abs(d.despesas||0)))));
+    if(maxMes>0 && despArq > maxMes*2.5){
+      item.status = 'erro';
+      item.error = 'Parece o PERÍODO ACUMULADO (despesas de '+brl(despArq)+', bem acima de qualquer mês já carregado). Esse relatório só pode ser enviado UM mês por vez — exporte o mês e tente de novo.';
+      return;
+    }
     item.parsed = p; item.months = [p.monthKey]; item.info = p.departments.length + ' departamentos';
   } else if(t === 'treasury'){
-    const p = ACMSParse.parseTreasuryFile(item.wb);
-    if(!p || !p.monthKey){ item.status = 'erro'; item.error = 'Não consegui identificar o mês dentro do arquivo.'; return; }
-    item.parsed = p; item.months = [p.monthKey]; item.info = p.categoriaRows.length + ' categorias';
+    const p = ACMSParse.parseTreasuryFileByMonth(item.wb);
+    if(!p || !Object.keys(p).length){ item.status = 'erro'; item.error = 'Não consegui identificar o mês dentro do arquivo.'; return; }
+    item.parsed = p; item.months = Object.keys(p).sort();
+    item.info = item.months.length===1 ? (p[item.months[0]].length+' categorias') : (item.months.length+' meses · '+sum(item.months.map(k=>p[k].length))+' linhas de categoria');
+  } else if(t === 'movimento'){
+    const p = ACMSParse.parseMovimentoFile(item.wb);
+    if(!p || !Object.keys(p).length){ item.status = 'erro'; item.error = 'Nenhum lançamento encontrado.'; return; }
+    item.parsed = p; item.months = Object.keys(p).sort();
+    const ult = item.months[item.months.length-1];
+    const contas = Object.keys(p[ult]);
+    item.info = contas.length+' conta(s) · último mês ('+monthLabel(ult)+'): '+contas.map(c=>c+' '+brl(p[ult][c].saldoFinal,0)).join(' · ');
+  } else if(t === 'adiantamento'){
+    const p = ACMSParse.parseAdiantamentoFile(item.wb);
+    if(!p || !p.itens.length){ item.status = 'erro'; item.error = 'Nenhum adiantamento encontrado.'; return; }
+    item.parsed = p;
+    const ab = p.itens.filter(i=>i.aberto);
+    item.info = p.itens.length+' adiantamentos · '+ab.length+' em aberto'+(ab.length?(' ('+brl(sum(ab.map(i=>i.saldo)))+')'):'');
   } else if(t === 'despesas'){
     const p = ACMSParse.parseDespesasFile(item.wb);
     if(!p || !Object.keys(p).length){ item.status = 'erro'; item.error = 'Nenhum lançamento com data válida.'; return; }
@@ -2778,7 +2912,8 @@ function importMesesTexto(months){
 
 function importSubstituiTexto(item){
   // avisa quando o mês já tem esse tipo de dado (o envio substitui a seção)
-  const campo = { department:'departments', treasury:'categoriaRows', despesas:'despesasLancamentos', fidelidade:'doadores', '7me':'dizimistas7me' }[item.type];
+  if(item.type==='adiantamento') return 'substitui o histórico inteiro';
+  const campo = { department:'departments', treasury:'categoriaRows', despesas:'despesasLancamentos', fidelidade:'doadores', '7me':'dizimistas7me', movimento:'movimento' }[item.type];
   if(!campo) return item.type==='fidelidade_igreja' ? 'mescla com o cadastro atual' : '';
   const ja = item.months.filter(k=>state[k] && state[k][campo] && (Array.isArray(state[k][campo]) ? state[k][campo].length : true));
   if(!ja.length) return 'novo';
@@ -2847,28 +2982,42 @@ async function importSendItem(item){
     // categorias novas entram no cadastro; a classificação (Entrada/Saída/Excluir) fica
     // com a sugestão automática até você confirmar no painel (selo "⚙ automático").
     let changed = false;
-    p.categoriaRows.forEach(r=>{
+    item.months.forEach(k=>p[k].forEach(r=>{
       if(!categoryRegistry[r.codigo]){ categoryRegistry[r.codigo] = { codigo:r.codigo, nome:r.nome, grupoOriginal:r.grupo }; changed = true; }
-    });
+    }));
     if(changed){
       await sbFetch('app_settings?id=eq.1', { method:'PATCH', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({ category_registry: categoryRegistry, updated_at: new Date().toISOString() }) });
     }
-    let e=0, s=0;
-    p.categoriaRows.forEach(r=>{
-      const cls = categoryFilters[r.codigo] || suggestClassification(r.nome, r.grupo);
-      const pct = categoryPercentages[r.codigo] ?? 100;
-      if(cls==='entrada') e += r.valor*(pct/100); else if(cls==='saida') s += r.valor;
-    });
-    const ex = await importGetMonthRow(p.monthKey);
-    ex.categoriaRows = p.categoriaRows; ex.entrada = round2(e); ex.saida = round2(s);
-    ex.source = 'ACMS (resumo tesouraria, categorias filtradas)';
-    await importSaveMonthRow(p.monthKey, ex);
-    if(ex.despesasConferencia !== undefined){
-      const diff = round2(ex.saida - ex.despesasConferencia);
-      notes.push(Math.abs(diff)<0.05 ? 'Saídas conferem com o extrato de despesas.' : '⚠ Saídas diferem do extrato de despesas em ' + brl(Math.abs(diff)) + '.');
+    let conferem = 0; const difs = []; let semClass = new Set();
+    for(const k of item.months){
+      const rowsK = p[k];
+      let e=0, sv=0;
+      rowsK.forEach(r=>{
+        if(categoryFilters[r.codigo]===undefined) semClass.add(r.codigo);
+        const cls = categoryFilters[r.codigo] || suggestClassification(r.nome, r.grupo);
+        const pct = categoryPercentages[r.codigo] ?? 100;
+        if(cls==='entrada') e += r.valor*(pct/100); else if(cls==='saida') sv += r.valor;
+      });
+      const ex = await importGetMonthRow(k);
+      ex.categoriaRows = rowsK; ex.entrada = round2(e); ex.saida = round2(sv);
+      ex.source = 'ACMS (resumo tesouraria, categorias filtradas)';
+      await importSaveMonthRow(k, ex);
+      if(ex.despesasConferencia !== undefined){
+        const diff = round2(ex.saida - ex.despesasConferencia);
+        if(Math.abs(diff)<0.05) conferem++; else difs.push(monthLabel(k)+' ('+brl(Math.abs(diff))+')');
+      }
     }
-    const novas = p.categoriaRows.filter(r=>categoryFilters[r.codigo]===undefined).length;
-    if(novas) notes.push(novas + ' categoria(s) ainda sem classificação manual (veja o selo ⚙ na aba Entradas x Saídas).');
+    if(conferem) notes.push(conferem+' mês(es) conferem com o extrato de despesas.');
+    if(difs.length) notes.push('⚠ Saídas diferem do extrato de despesas: '+difs.join(', ')+'.');
+    if(semClass.size) notes.push(semClass.size+' categoria(s) ainda sem classificação manual (selo ⚙ na aba Entradas x Saídas).');
+  } else if(t === 'movimento'){
+    for(const k of item.months){
+      const ex = await importGetMonthRow(k);
+      ex.movimento = { contas: p[k] };
+      await importSaveMonthRow(k, ex);
+    }
+  } else if(t === 'adiantamento'){
+    await sbFetch('app_settings?id=eq.1', { method:'PATCH', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({ adiantamentos: { ...p, atualizadoEm: new Date().toISOString() }, updated_at: new Date().toISOString() }) });
   } else if(t === 'despesas'){
     let conferem = 0; const difs = [];
     for(const k of item.months){

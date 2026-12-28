@@ -22,6 +22,12 @@ function is7MeSheet(header) {
 function isFidelidadeIgrejaSheet(header) {
   return header.includes("MEMBER NAME") && header.includes("OCCUPATION NAME");
 }
+function isMovimentoSheet(header) {
+  return header.includes("Remessa") && header.includes("Saldo") && header.includes("Descrição") && header.includes("Período");
+}
+function isAdiantamentoSheet(header) {
+  return header.includes("SUB ITEM") && header.includes("ACTUAL TOTAL ADVANCE BALANCE");
+}
 function monthKeyFromFilename(name) {
   const m = name.match(/^(\d{4})-(\d{2})/);
   return m ? `${m[1]}-${m[2]}` : null;
@@ -45,6 +51,8 @@ function detectFileType(filePath) {
   if (isFidelidadeSheet(header)) return "fidelidade";
   if (is7MeSheet(header)) return "7me";
   if (isFidelidadeIgrejaSheet(header)) return "fidelidade_igreja";
+  if (isMovimentoSheet(header)) return "movimento";
+  if (isAdiantamentoSheet(header)) return "adiantamento";
   return null;
 }
 
@@ -112,6 +120,105 @@ function parseTreasuryFile(filePath) {
     });
   }
   return { monthKey, categoriaRows };
+}
+
+// Resumo financeiro EMPILHADO: um export pode trazer vários meses (coluna "Período"
+// = "AAAA / MM", mais uma linha "Total" que ignoramos). Devolve { "AAAA-MM": categoriaRows[] }.
+function parseTreasuryFileByMonth(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  const header = rows[0];
+  if (!isTreasurySheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+  const byMonth = {};
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+    const periodo = row[idx["Período"]];
+    if (periodo === "Total" || !periodo) continue;
+    const m = String(periodo).match(/(\d{4})\s*\/\s*(\d{2})/);
+    if (!m) continue;
+    const monthKey = `${m[1]}-${m[2]}`;
+    if (!byMonth[monthKey]) byMonth[monthKey] = [];
+    byMonth[monthKey].push({
+      codigo: String(row[idx["Código de Categoria"]]),
+      nome: row[idx["Nome da Categoria"]],
+      grupo: row[idx["Dados de Grupo"]],
+      valor: round2(Number(row[idx["Valor Total"]]) || 0),
+      igrejaLocal: round2(Number(row[idx["Igreja Local"]]) || 0),
+      sete7me: round2(Number(row[idx["ONLINE VALUE"]]) || 0),
+    });
+  }
+  return byMonth;
+}
+
+// Movimento Financeiro: extrato bancário/caixa por CONTA, empilhado (uma seção por
+// conta, cabeçalho "Conta: ..." com o Saldo Inicial, linhas por lançamento e uma linha
+// de total). Resumimos por mês e por conta: entradas, saídas, rendimentos e saldo final.
+// ATENÇÃO: transferências entre contas aparecem como saída numa e entrada na outra —
+// somar "entradas" de todas as contas NÃO é receita da igreja.
+function parseMovimentoFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+  const header = rows[0];
+  if (!isMovimentoSheet(header)) return null;
+  const byMonth = {}; // monthKey -> { conta -> {...} }
+  let conta = null, saldoCorrente = 0;
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row) continue;
+    if (typeof row[0] === "string" && row[0].startsWith("Conta:")) {
+      conta = row[0].replace(/^Conta:\s*/, "").replace(/\s*\(.*\)\s*$/, "").replace(/\s*-\s*#\d+\s*$/, "").trim();
+      saldoCorrente = Number(row[6]) || 0;
+      continue;
+    }
+    const per = String(row[1] || "").match(/^(\d{1,2})\/(\d{4})$/);
+    if (!conta || !per) continue;
+    const monthKey = `${per[2]}-${per[1].padStart(2, "0")}`;
+    if (!byMonth[monthKey]) byMonth[monthKey] = {};
+    if (!byMonth[monthKey][conta]) byMonth[monthKey][conta] = { saldoInicial: saldoCorrente, entradas: 0, saidas: 0, rendimentos: 0, saldoFinal: saldoCorrente, lancamentos: 0 };
+    const c = byMonth[monthKey][conta];
+    const ent = Number(row[4]) || 0, sai = Number(row[5]) || 0;
+    c.entradas += ent; c.saidas += sai; c.lancamentos += 1;
+    if (/^rendimento/i.test(String(row[2] || ""))) c.rendimentos += ent;
+    if (row[6] !== null && row[6] !== undefined && row[6] !== "") { c.saldoFinal = Number(row[6]) || 0; saldoCorrente = c.saldoFinal; }
+  }
+  Object.values(byMonth).forEach((contas) => Object.values(contas).forEach((c) => {
+    c.saldoInicial = round2(c.saldoInicial); c.entradas = round2(c.entradas); c.saidas = round2(c.saidas);
+    c.rendimentos = round2(c.rendimentos); c.saldoFinal = round2(c.saldoFinal);
+  }));
+  return byMonth;
+}
+
+// Adiantamentos: ledger empilhado (Itens/SUB ITEM). Cada "item" é um adiantamento: a
+// saída (valor negativo) e os acertos/devoluções (positivos). Item com soma != 0 está
+// EM ABERTO. É uma foto completa do histórico — o arquivo novo substitui o anterior.
+function parseAdiantamentoFile(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+  const header = rows[0];
+  if (!isAdiantamentoSheet(header)) return null;
+  const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+  const itens = new Map();
+  let saldoPendente = 0;
+  const toIso = (d) => { const m = String(d || "").match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row[idx["Itens"]] === null || row[idx["Itens"]] === undefined) continue;
+    const id = row[idx["Itens"]];
+    if (!itens.has(id)) itens.set(id, { item: id, departamento: row[idx["Nome do Departamento"]] || "", pessoa: row[idx["PERSON NAME"]] || "", data: toIso(row[idx["Data"]]), descricao: row[idx["Descrição"]] || "", adiantado: 0, acertado: 0, lancamentos: [] });
+    const it = itens.get(id);
+    const v = Number(row[idx["Valor"]]) || 0;
+    if (v < 0) it.adiantado += -v; else it.acertado += v;
+    it.lancamentos.push({ data: toIso(row[idx["Data"]]), descricao: row[idx["Descrição"]] || "", valor: round2(v) });
+    const tot = row[idx["ACTUAL TOTAL ADVANCE BALANCE"]];
+    if (tot !== null && tot !== undefined && tot !== "") saldoPendente = Number(tot) || 0;
+  }
+  const lista = Array.from(itens.values()).map((it) => {
+    const saldo = round2(it.acertado - it.adiantado);
+    return { ...it, adiantado: round2(it.adiantado), acertado: round2(it.acertado), saldo, aberto: Math.abs(saldo) > 0.005 };
+  });
+  return { saldoPendente: round2(saldoPendente), itens: lista };
 }
 
 function suggestClassification(nome, grupo) {
@@ -330,6 +437,7 @@ function parseFidelidadeIgrejaFile(filePath) {
 }
 
 module.exports = {
+  parseTreasuryFileByMonth, parseMovimentoFile, parseAdiantamentoFile, isMovimentoSheet, isAdiantamentoSheet,
   round2, isDepartmentSheet, isTreasurySheet, isDespesasSheet, isFidelidadeSheet, is7MeSheet, isFidelidadeIgrejaSheet,
   monthKeyFromFilename, normalizeName, detectFileType, parseDepartmentFile, parseTreasuryFile, parseDespesasFile,
   parseFidelidadeFile, parse7MeFile, parseFidelidadeIgrejaFile, suggestClassification,

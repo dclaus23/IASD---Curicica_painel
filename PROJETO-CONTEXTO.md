@@ -458,3 +458,11 @@ quando o usuário clica em **Enviar**.
 - Avaliar mover o vigia pra um servidor na nuvem (VPS) em vez do computador local,
   pensando em reaproveitar a mesma arquitetura pra outro projeto — só levantado como
   possibilidade, nada decidido.
+
+
+## 28/12/2026 — Importar: arquivos empilhados e 2 relatórios novos
+- **Resumo Financeiro empilhado**: um arquivo com vários meses é separado por "Período" (linha "Total" ignorada); cada mês grava só o seu. `parseTreasuryFileByMonth` (watcher e Importar).
+- **Movimento Financeiro** (extrato por conta bancária/caixa): novo tipo `movimento`, gravado em `monthly_data.data.movimento.contas` (entradas, saídas, rendimentos, saldo inicial/final por conta e mês). Atenção: transferências entre contas aparecem como saída numa e entrada noutra — somar entradas de todas as contas NÃO é receita. O saldo final somado das contas (R$ 61,16 em 27/12) bate com o "Saldo Final" dos departamentos no acumulado.
+- **Adiantamentos** (histórico): novo tipo `adiantamento`, gravado em `app_settings.adiantamentos` (coluna jsonb nova). O arquivo novo substitui o histórico inteiro; "em aberto" = item cuja soma != 0.
+- **Saldos por Departamento** é por mês: se o arquivo parecer o período acumulado (despesas > 2,5x o maior mês carregado) o Importar barra com aviso.
+- Pendente: página inicial (layout a escolher) e telas para exibir Movimento/Adiantamentos.
