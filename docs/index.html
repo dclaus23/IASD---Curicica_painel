@@ -144,6 +144,21 @@
   .an-alert{border-left:5px solid var(--blue);background:var(--card);border-radius:6px;padding:10px 14px;margin-bottom:10px;}
   .an-alert-t{font-weight:700;color:var(--navy);font-size:14px;}
   .an-alert-d{color:var(--gray);font-size:13px;margin-top:4px;}
+  .in-badge{background:#FFF1E0;color:#8A4B00;border:1px solid #F3B27E;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700;}
+  .in-qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px;}
+  .in-q{background:var(--card);border-radius:10px;padding:12px 16px;border-left:4px solid var(--lightblue);}
+  .in-q-t{font-weight:800;color:var(--navy);font-size:14px;margin-bottom:4px;}
+  .in-q-r{font-size:13.5px;line-height:1.5;color:#27323B;}
+  .imp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px;}
+  .imp-card{background:var(--card);border:2px dashed var(--lightblue);border-radius:12px;padding:14px 16px;cursor:pointer;transition:.15s;display:flex;flex-direction:column;gap:4px;}
+  .imp-card:hover,.imp-card.over{background:#E6F3FA;border-color:var(--blue);}
+  .imp-card .t{font-weight:800;color:var(--navy);font-size:15px;}
+  .imp-card .p{font-size:12px;color:var(--gray);}
+  .imp-card .s{font-size:12.5px;margin-top:4px;}
+  .imp-card .m{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:#E8EEF2;color:#41505C;align-self:flex-start;}
+  .in-go{cursor:pointer;transition:.15s;} .in-go:hover{box-shadow:0 3px 10px rgba(14,40,65,.18);transform:translateY(-1px);}
+  .in-more{font-size:11px;font-weight:700;color:var(--blue);margin-top:6px;}
+  .in-back{margin:2px 0 -14px;} .in-back a{font-size:13px;font-weight:700;color:var(--blue);text-decoration:none;} .in-back a:hover{text-decoration:underline;}
 </style>
 </head>
 <body>
@@ -175,7 +190,8 @@
 </header>
 
 <nav class="tabs">
-  <button class="tab-btn active" data-tab="tab-financeiro">Entradas x Saídas</button>
+  <button class="tab-btn active" data-tab="tab-inicio">Início</button>
+  <button class="tab-btn" data-tab="tab-financeiro">Entradas x Saídas</button>
   <button class="tab-btn" data-tab="tab-departamentos">Departamentos</button>
   <button class="tab-btn" data-tab="tab-despesas">Despesas</button>
   <button class="tab-btn" data-tab="tab-doadores">Dízimo/Oferta</button>
@@ -189,7 +205,7 @@
 <main>
 
   <!-- ===================== PÁGINA 1 — ENTRADAS X SAÍDAS ===================== -->
-  <div id="tab-financeiro" class="tab-panel active">
+  <div id="tab-financeiro" class="tab-panel">
 
     <section>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -467,6 +483,37 @@
     </div>
   </div>
 
+  <!-- ===================== INÍCIO ===================== -->
+  <div id="tab-inicio" class="tab-panel active">
+    <section style="margin-top:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><h2 style="border:none;margin:0;padding:0;">Visão geral da igreja</h2><span id="inBadge"></span></div>
+        <div><label class="muted">Mês: </label><select id="inMesSelect"></select></div>
+      </div>
+      <p class="muted" style="margin-top:4px;">Mostra por padrão o último mês carregado. Dízimos são repasse; Entradas são as ofertas que ficam na igreja; Subvenções ficam fora das contas.</p>
+      <div class="kpis" id="inFaixa" style="margin-top:12px;"></div>
+    </section>
+    <section>
+      <h2>Respostas prontas</h2>
+      <div class="in-qs" id="inRespostas"></div>
+    </section>
+    <section>
+      <h2>Últimos 12 meses</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;">
+        <div class="chart-wrap"><h3 style="margin:0 0 6px;font-size:14px;color:var(--navy);">Entradas x Despesas</h3><canvas id="chartInFluxo" height="200"></canvas></div>
+        <div class="chart-wrap"><h3 style="margin:0 0 6px;font-size:14px;color:var(--navy);">Dízimos, Ofertas e Caixa</h3><canvas id="chartInDizOf" height="200"></canvas></div>
+      </div>
+    </section>
+    <section>
+      <h2>Saldo por departamento</h2>
+      <div class="table-scroll" id="inDeptWrap"></div>
+    </section>
+    <section>
+      <h2>Conferência: caixa dos departamentos x contas</h2>
+      <div class="table-scroll" id="inCaixaReal"></div>
+    </section>
+  </div>
+
 
   <!-- ===================== ANÁLISES ===================== -->
   <div id="tab-analises" class="tab-panel">
@@ -555,13 +602,10 @@
 
     <section>
       <h2 style="border:none;margin:0 0 4px;padding:0;">Importar arquivos do ACMS</h2>
-      <p class="muted">Solte aqui os mesmos .xlsx que você colocaria na pasta — o painel descobre o tipo pelo cabeçalho das colunas, mostra o que entendeu e só grava depois que você clicar em <b>Enviar</b>. Enviar de novo um mês que já existe <b>substitui</b> aquele tipo de dado naquele mês (igual ao vigia de pasta).</p>
-      <div id="importDrop" class="import-drop" tabindex="0">
-        <div style="font-size:30px;">📥</div>
-        <div><b>Arraste os arquivos .xlsx aqui</b> ou clique para escolher</div>
-        <div class="muted" style="margin-top:4px;">Pode soltar vários de uma vez.</div>
-        <input type="file" id="importFileInput" accept=".xlsx" multiple style="display:none;">
-      </div>
+      <p class="muted">Cada caixa abaixo é um relatório do ACMS: solte (ou clique e escolha) o .xlsx na caixa certa. O painel confere se o arquivo é mesmo daquele modelo, mostra o que entendeu e só grava depois que você clicar em <b>Enviar</b>. Enviar de novo um mês que já existe <b>substitui</b> aquele tipo de dado naquele mês (igual ao vigia de pasta).</p>
+      <div class="imp-grid" id="impGrid"></div>
+      <input type="file" id="importFileInput" accept=".xlsx" multiple style="display:none;">
+      <p class="muted" style="margin-top:10px;">Não sabe qual é? <a href="#" id="importAny">Escolha vários arquivos de uma vez</a> e eu descubro o modelo pelo cabeçalho.</p>
       <div class="table-scroll" id="importList" style="margin-top:16px;"></div>
       <div id="importActions" style="display:none;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button type="button" id="btnImportEnviar" class="pill-btn" style="background:var(--blue);color:#fff;">Enviar para o painel</button>
@@ -572,7 +616,7 @@
     <section>
       <h2 style="border:none;margin:0 0 4px;padding:0;">Registro</h2>
       <div id="importLog" class="import-log"></div>
-      <p class="muted" style="margin-top:8px;">Dica: o departamento exige o mês no começo do nome do arquivo (ex.: <b>2026-12 saldos.xlsx</b>); se não tiver, o painel pede o mês. O vigia de pasta continua funcionando em paralelo, se você quiser manter os dois caminhos.</p>
+      <p class="muted" style="margin-top:8px;">Dica: o departamento exige o mês no começo do nome do arquivo (ex.: <b>2026-12 saldos.xlsx</b>); se não tiver, o painel pede o mês. O vigia de pasta não é mais necessário (a pasta <b>etl/</b> fica como plano B).</p>
     </section>
 
   </div>
@@ -2202,7 +2246,9 @@ function renderAll(){
     ['dizimistas fiéis (Fidelidade)', renderDizimistasFidelidade],
     ['seletor de período (prestação de contas)', renderPcPeriodSelects],
     ['prestação de contas', renderPcAll],
-    ['análises', renderAnalises]
+    ['análises', renderAnalises],
+    ['início', renderInicioAll],
+    ['caixas do importar', renderImportCards]
   ];
   steps.forEach(([label,fn])=>{ try{ fn(); }catch(err){ console.error(label, err); } });
 }
@@ -2795,6 +2841,18 @@ const IMPORT_TYPE_LABEL = {
   '7me': 'Dízimos e Ofertas 7Me',
   fidelidade_igreja: 'Fidelidade da Igreja (cargo/idade)'
 };
+// Caixas da aba Importar: uma por modelo de relatório do ACMS.
+const IMPORT_MODELS = [
+  { type:'treasury',     nome:'Resumo Financeiro',        onde:'Financeiro › Resumo Mensal', aceita:'Período todo ou um mês', campo:'categoriaRows' },
+  { type:'movimento',    nome:'Movimento Financeiro',     onde:'Financeiro › Movimento (extrato das contas)', aceita:'Período todo', campo:'movimento' },
+  { type:'department',   nome:'Saldos por Departamento',  onde:'Departamento da Tesouraria › Saldos', aceita:'UM mês por vez (comece o nome com AAAA-MM)', campo:'departments' },
+  { type:'7me',          nome:'Dízimos e Ofertas 7Me',    onde:'Entradas › Dízimos e Oferta 7Me', aceita:'Período todo ou um mês', campo:'dizimistas7me' },
+  { type:'despesas',     nome:'Despesas',                 onde:'Saídas › Despesas', aceita:'Período todo ou um mês', campo:'despesasLancamentos' },
+  { type:'adiantamento', nome:'Adiantamentos',            onde:'Saídas › Adiantamento', aceita:'Histórico todo (substitui o anterior)', campo:null },
+  { type:'fidelidade',   nome:'Fidelidade — Dizimistas e Ofertantes', onde:'Fidelidade › Extrato do Dizimista e Ofertante', aceita:'Período todo ou um mês', campo:'doadores' },
+  { type:'fidelidade_igreja', nome:'Fidelidade da Igreja', onde:'Fidelidade › Fidelidade da Igreja (cargo/idade)', aceita:'Foto atual da congregação', campo:null }
+];
+let importExpected = null; // tipo da caixa em que o arquivo foi solto (null = detectar sozinho)
 let importItems = [];
 let importSeq = 0;
 let importBusy = false;
@@ -2823,7 +2881,7 @@ function importLog(msg, cls){
   el.scrollTop = el.scrollHeight;
 }
 
-async function importAddFiles(fileList){
+async function importAddFiles(fileList, expected){
   const files = Array.from(fileList||[]);
   if(!files.length) return;
   try{ await loadXlsxLib(); }
@@ -2836,7 +2894,8 @@ async function importAddFiles(fileList){
       const buf = await file.arrayBuffer();
       item.wb = XLSX.read(buf, { type: 'array' });
       item.type = ACMSParse.detectFileType(item.wb);
-      if(!item.type){ item.status = 'erro'; item.error = 'Formato não reconhecido (não parece ser nenhum dos 6 relatórios do ACMS).'; continue; }
+      if(!item.type){ item.status = 'erro'; item.error = 'Formato não reconhecido (não parece ser nenhum dos relatórios do ACMS).'; continue; }
+      if(expected && item.type !== expected){ item.status = 'erro'; item.error = 'Este arquivo é do modelo "'+IMPORT_TYPE_LABEL[item.type]+'", mas foi solto na caixa "'+IMPORT_TYPE_LABEL[expected]+'". Solte na caixa certa.'; continue; }
       importParseItem(item);
     }catch(err){
       item.status = 'erro'; item.error = 'Não consegui abrir o arquivo: ' + err.message;
@@ -3082,16 +3141,48 @@ async function importSendAll(){
   }
 }
 
+function importCardStatus(m){
+  if(m.type==='adiantamento'){
+    const a = adiantamentos && adiantamentos.itens ? adiantamentos : null;
+    if(!a) return '<span class="orange-txt">Nunca enviado</span>';
+    const ab = a.itens.filter(i=>i.aberto).length;
+    return 'Último envio: '+(a.atualizadoEm?new Date(a.atualizadoEm).toLocaleDateString('pt-BR'):'—')+' · '+a.itens.length+' itens, '+ab+' em aberto';
+  }
+  if(m.type==='fidelidade_igreja'){
+    return '<span class="muted">Opcional — cargo/idade por pessoa</span>';
+  }
+  const keys = getSortedMonthKeys().filter(k=>state[k] && state[k][m.campo] && (Array.isArray(state[k][m.campo]) ? state[k][m.campo].length : Object.keys(state[k][m.campo]).length));
+  if(!keys.length) return '<span class="orange-txt">Nunca enviado</span>';
+  return 'Carregado: '+importMesesTexto(keys);
+}
+function renderImportCards(){
+  const g = document.getElementById('impGrid');
+  if(!g) return;
+  g.innerHTML = IMPORT_MODELS.map(m=>'<div class="imp-card" tabindex="0" data-imp-type="'+m.type+'">'
+    +'<span class="m">'+escapeHtml(m.aceita)+'</span>'
+    +'<div class="t">'+escapeHtml(m.nome)+'</div>'
+    +'<div class="p">ACMS › '+escapeHtml(m.onde)+'</div>'
+    +'<div class="s">'+importCardStatus(m)+'</div>'
+    +'<div class="p" style="margin-top:4px;">📥 Arraste o arquivo aqui ou clique</div></div>').join('');
+  g.querySelectorAll('.imp-card').forEach(c=>{
+    const type = c.getAttribute('data-imp-type');
+    const input = document.getElementById('importFileInput');
+    const pick = ()=>{ importExpected = type; input.click(); };
+    c.addEventListener('click', pick);
+    c.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pick(); } });
+    ['dragenter','dragover'].forEach(ev=>c.addEventListener(ev, e=>{ e.preventDefault(); c.classList.add('over'); }));
+    ['dragleave','drop'].forEach(ev=>c.addEventListener(ev, e=>{ e.preventDefault(); c.classList.remove('over'); }));
+    c.addEventListener('drop', e=>{ importAddFiles(e.dataTransfer.files, type); });
+  });
+}
+
 (function wireImport(){
-  const drop = document.getElementById('importDrop');
   const input = document.getElementById('importFileInput');
-  drop.addEventListener('click', ()=>input.click());
-  input.addEventListener('change', ()=>{ importAddFiles(input.files); input.value=''; });
-  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', e=>importAddFiles(e.dataTransfer.files));
+  input.addEventListener('change', ()=>{ const exp = importExpected; importExpected = null; importAddFiles(input.files, exp); input.value=''; });
+  document.getElementById('importAny').addEventListener('click', e=>{ e.preventDefault(); importExpected = null; input.click(); });
   document.getElementById('btnImportEnviar').addEventListener('click', importSendAll);
   document.getElementById('btnImportLimpar').addEventListener('click', ()=>{ if(importBusy) return; importItems = []; renderImportList(); });
+  renderImportCards();
   renderImportList();
 })();
 
@@ -3552,6 +3643,173 @@ function renderAnalises(){
     document.querySelectorAll('#anRecToggle .rank-btn').forEach(x=>x.classList.remove('active'));
     b.classList.add('active'); anRecFiltro = b.getAttribute('data-f'); renderAnRecorrentes();
   }));
+})();
+/* ===================== PÁGINA INICIAL — visão da igreja em uma tela ===================== */
+// Tudo calculado no navegador a partir de `state` (nada novo é gravado). Mês de referência = último mês carregado.
+function inIsAndamento(k){ const n = new Date(); return k >= n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'); }
+function inKeys(){ return getSortedMonthKeys().filter(k=>state[k] && (state[k].entrada!=null || (state[k].departments||[]).length)); }
+function inSaldo(k){ const d = state[k].departments||[]; return d.length ? round2(sum(d.map(x=>x.saldoFinal))) : null; }
+function inDizimo(k){ const s = state[k]; if(s.doadores && s.doadores.totalDizimo!=null) return s.doadores.totalDizimo; const r=(s.categoriaRows||[]).find(x=>normalizeName(x.nome)==='dizimo'); return r? r.valor : null; }
+function inOferta(k){ const s = state[k]; return s.doadores && s.doadores.totalOferta!=null ? s.doadores.totalOferta : null; }
+function inEntrada(k){ return state[k].entrada!=null ? state[k].entrada : null; }
+function inDespesa(k){ const s = state[k]; if(s.saida!=null && s.saida>0) return s.saida; const d = s.departments||[]; const v = -sum(d.map(x=>Math.min(0,x.despesas||0))); if(v>0) return round2(v); return (s.saida!=null && !inIsAndamento(k)) ? s.saida : null; }
+function inSubvencao(k){ try{ return round2(sum(anNaturezaRows([k]).filter(r=>r.natKey==='subvencao').map(r=>r.bruto))); }catch(e){ return 0; } }
+function inAnoAte(k, fn){ const ano = k.slice(0,4); const ks = inKeys().filter(x=>x.slice(0,4)===ano && x<=k); const vals = ks.map(fn).filter(v=>v!=null); return { total: round2(sum(vals)), n: vals.length }; }
+function inMediaDesp(k){ const ks = inKeys().filter(x=>x<k && !inIsAndamento(x)).slice(-12); const v = ks.map(inDespesa).filter(x=>x>0); return v.length ? round2(sum(v)/v.length) : null; }
+function inPrev(k){ const ks = inKeys(); const i = ks.indexOf(k); return i>0 ? ks[i-1] : null; }
+function inAnoAnterior(k){ const kk = (parseInt(k.slice(0,4),10)-1)+k.slice(4); return state[kk] ? kk : null; }
+
+function inCmp(cur, prevV, prevLabel, goodUp){
+  if(cur==null || prevV==null) return '';
+  const p = pctVar(prevV, cur);
+  if(p==null) return '';
+  const up = p>0.05, down = p<-0.05;
+  const good = (up&&goodUp) || (down&&!goodUp);
+  const cls = (!up&&!down) ? 'muted' : (good ? 'var-up' : 'var-down');
+  return '<span class="'+cls+'">'+(up?'▲ ':down?'▼ ':'= ')+pctAbs(p)+'</span> <span class="muted">vs '+prevLabel+'</span>';
+}
+function goTab(id){ const b = document.querySelector('.tab-btn[data-tab="'+id+'"]'); if(b){ b.click(); window.scrollTo({top:0,behavior:'smooth'}); } }
+function inKpi(label, valHtml, color, subs, go){
+  return '<div class="kpi in-go '+color+'" data-go="'+(go||'')+'" title="Clique para ver o detalhe" style="min-width:170px;"><div class="label">'+label+'</div><div class="value" style="font-size:22px;">'+valHtml+'</div>'
+    + subs.filter(Boolean).map(s=>'<div style="font-size:12px;">'+s+'</div>').join('') + (go?'<div class="in-more">ver detalhe →</div>':'') + '</div>';
+}
+
+function inRefKey(){
+  const sel = document.getElementById('inMesSelect');
+  const keys = inKeys();
+  if(!keys.length) return null;
+  return (sel && sel.value && keys.includes(sel.value)) ? sel.value : keys[keys.length-1];
+}
+
+function renderInicioSelect(){
+  const sel = document.getElementById('inMesSelect');
+  const keys = inKeys().slice().reverse();
+  const prev = sel.value;
+  sel.innerHTML = keys.map(k=>'<option value="'+k+'">'+monthLabel(k)+'</option>').join('');
+  sel.value = keys.includes(prev) ? prev : (keys[0]||'');
+}
+
+function inMovimentoSaldo(k){
+  const mv = state[k] && state[k].movimento && state[k].movimento.contas;
+  if(!mv) return null;
+  return { total: round2(sum(Object.values(mv).map(c=>c.saldoFinal))), contas: Object.entries(mv).map(([n,c])=>({ nome:n, saldo:c.saldoFinal })) };
+}
+
+function renderInicio(){
+  const k = inRefKey();
+  const wrap = document.getElementById('inFaixa');
+  if(!k){ wrap.innerHTML = '<p class="muted">Ainda não há dados carregados. Use a aba Importar.</p>'; return; }
+  const s = state[k], prev = inPrev(k), aa = inAnoAnterior(k), and = inIsAndamento(k);
+  document.getElementById('inBadge').innerHTML = and ? '<span class="in-badge">mês em andamento — dados até a última carga</span>' : '';
+  const L = x=>x?monthLabel(x):'';
+  const saldo = inSaldo(k), diz = inDizimo(k), of = inOferta(k), ent = inEntrada(k), desp = inDespesa(k);
+  const res = (ent!=null && desp!=null) ? round2(ent-desp) : null;
+  const cmpAt = (fn, good)=>[ prev? inCmp(fn(k), fn(prev), L(prev), good):'', aa? inCmp(fn(k), fn(aa), L(aa), good):'' ];
+
+  wrap.innerHTML = [
+    inKpi('Caixa (saldo dos departamentos)', saldo==null?'—':brl(saldo), saldo!=null&&saldo<0?'red':'blue', [ prev&&inSaldo(prev)!=null? '<span class="muted">'+L(prev)+': '+brl(inSaldo(prev))+'</span>':'' ], 'tab-departamentos'),
+    inKpi('Dízimos', diz==null?'—':brl(diz), 'blue', cmpAt(inDizimo,true).concat(['<span class="muted">repasse — não é entrada local</span>']), 'tab-doadores'),
+    inKpi('Ofertas', of==null?'—':brl(of), 'blue', cmpAt(inOferta,true), 'tab-doadores'),
+    inKpi('Entradas (ofertas que ficam)', ent==null?'—':brl(ent), 'green', cmpAt(inEntrada,true), 'tab-financeiro'),
+    inKpi('Despesas (saídas)', desp==null?'—':brl(desp), 'orange', cmpAt(inDespesa,false), 'tab-despesas'),
+    inKpi('Resultado (Entradas − Despesas)', res==null?'—':brl(res), res!=null&&res<0?'red':'green', [ res!=null? '<span class="muted">'+(res<0?'gastamos mais do que ficou':'sobrou no mês')+'</span>':'' ], 'tab-analises')
+  ].join('');
+
+  wrap.querySelectorAll('.in-go').forEach(c=>c.addEventListener('click',()=>{ const g=c.getAttribute('data-go'); if(g) goTab(g); }));
+  /* ---- respostas prontas ---- */
+  const deps = (s.departments||[]);
+  const neg = deps.filter(d=>d.saldoFinal<-0.005).sort((a,b)=>a.saldoFinal-b.saldoFinal);
+  const ano = k.slice(0,4);
+  const ytdD = inAnoAte(k, inDizimo), ytdO = inAnoAte(k, inOferta), ytdE = inAnoAte(k, inEntrada), ytdS = inAnoAte(k, inDespesa);
+  const ytdSub = inAnoAte(k, inSubvencao);
+  const ytdRes = round2(ytdE.total - ytdS.total);
+  const vermelho = inKeys().filter(x=>x.slice(0,4)===ano && x<=k && !inIsAndamento(x) && inEntrada(x)!=null && inDespesa(x)!=null && inDespesa(x)>inEntrada(x)).length;
+  const fechados = inKeys().filter(x=>x.slice(0,4)===ano && x<=k && !inIsAndamento(x)).length;
+  const media = inMediaDesp(k);
+  const reserva = (saldo!=null && media) ? Math.max(0, saldo)/media : null;
+  const catMax = (s.despesasCategorias||[]).slice().sort((a,b)=>b.valor-a.valor)[0];
+  const deptMax = deps.slice().sort((a,b)=>(a.despesas||0)-(b.despesas||0))[0];
+  const nDiz = s.doadores && s.doadores.dizimistasList ? s.doadores.dizimistasList.length : null;
+  const nOf = s.doadores && s.doadores.ofertantesList ? s.doadores.ofertantesList.length : null;
+  const adi = (adiantamentos && adiantamentos.itens) ? adiantamentos.itens.filter(i=>i.aberto) : null;
+  const mov = inMovimentoSaldo(k);
+  const sub = inSubvencao(k);
+  let alertas = [];
+  try{ const ks = inKeys().filter(x=>x<=k).slice(-12); alertas = anAlertas(ks).sort((a,b)=>a.sev-b.sev).slice(0,3); }catch(e){ console.error('início alertas', e); }
+
+  const Q = [];
+  const QGO = { 'Quanto temos em caixa?':'tab-departamentos','Quanto entrou de dízimo e de oferta?':'tab-doadores','Quanto gastamos?':'tab-despesas','Estamos no azul ou no vermelho?':'tab-financeiro','Quanto tempo o caixa aguenta?':'tab-analises','Qual departamento mais gasta?':'tab-departamentos','Quantos dizimistas e ofertantes?':'tab-doadores','Recebemos subvenção?':'tab-analises','Há adiantamento pendente?':'tab-importar','O caixa bate com o banco?':'tab-importar','O que merece atenção?':'tab-analises' };
+  Q.push(['Quanto temos em caixa?', saldo==null?'Sem saldo dos departamentos neste mês.' :
+    '<b>'+brl(saldo)+'</b> somando o saldo final de todos os departamentos em '+L(k)+'.'+(neg.length?' <span class="var-down">'+neg.length+' departamento(s) no negativo: '+neg.slice(0,3).map(d=>escapeHtml(d.nome)+' '+brl(d.saldoFinal,0)).join(', ')+(neg.length>3?'…':'')+'.</span>':' Nenhum departamento no negativo.')]);
+  Q.push(['Quanto entrou de dízimo e de oferta?', '<b>Dízimos '+brl(diz||0)+'</b> e <b>Ofertas '+brl(of||0)+'</b> em '+L(k)+'. Em '+ano+' até aqui: Dízimos '+brl(ytdD.total)+' e Ofertas '+brl(ytdO.total)+'. Das ofertas, <b>'+brl(ent||0)+'</b> ficam na igreja (Entradas); o dízimo é repassado.']);
+  Q.push(['Quanto gastamos?', '<b>'+brl(desp||0)+'</b> de Despesas em '+L(k)+(media?' (média dos últimos 12 meses fechados: '+brl(media)+')':'')+'. Em '+ano+': '+brl(ytdS.total)+'.'+(catMax?' Maior gasto do mês: '+escapeHtml(catMax.nome)+' ('+brl(catMax.valor)+').':'')]);
+  Q.push(['Estamos no azul ou no vermelho?', 'No mês: <b class="'+((res||0)<0?'var-down':'var-up')+'">'+brl(res||0)+'</b> (Entradas '+brl(ent||0)+' − Despesas '+brl(desp||0)+'). Em '+ano+': <b class="'+(ytdRes<0?'var-down':'var-up')+'">'+brl(ytdRes)+'</b>; '+vermelho+' de '+fechados+' meses fechados com despesa maior que as entradas.']);
+  Q.push(['Quanto tempo o caixa aguenta?', reserva==null?'Sem base para calcular.' : '<b>'+reserva.toFixed(1).replace('.',',')+' mês(es)</b> de despesas médias ('+brl(media)+'/mês) com o caixa atual'+(reserva<1?' — <span class="var-down">menos de um mês de folga</span>':'')+'.']);
+  Q.push(['Qual departamento mais gasta?', deptMax&&deptMax.despesas? '<b>'+escapeHtml(deptMax.nome)+'</b> em '+L(k)+' ('+brl(-deptMax.despesas)+').' : 'Sem despesas por departamento neste mês.']);
+  Q.push(['Quantos dizimistas e ofertantes?', nDiz==null?'Sem dados de Fidelidade neste mês.' : '<b>'+nDiz+' dizimistas</b> (média '+brl((s.doadores||{}).mediaDizimo||0)+') e <b>'+nOf+' ofertantes</b> (média '+brl((s.doadores||{}).mediaOferta||0)+') em '+L(k)+'.']);
+  Q.push(['Recebemos subvenção?', (sub||ytdSub.total)? ('Em '+L(k)+': <b>'+brl(sub)+'</b>; em '+ano+': '+brl(ytdSub.total)+'. <span class="muted">Subvenção não é entrada: fica fora de Ofertas, Entradas e Resultado.</span>') : 'Nenhuma subvenção em '+ano+'.']);
+  Q.push(['Há adiantamento pendente?', adi==null?'Suba o relatório de Adiantamentos na aba Importar.' : adi.length? '<b>'+brl(sum(adi.map(i=>i.saldo)))+'</b> em aberto: '+adi.slice(0,3).map(i=>escapeHtml(i.pessoa||'—')+' ('+escapeHtml(i.departamento)+')').join(', ')+'.' : 'Nenhum adiantamento em aberto.']);
+  Q.push(['O caixa bate com o banco?', mov==null? 'Suba o Movimento Financeiro na aba Importar para comparar.' : (Math.abs((saldo||0)-mov.total)<1 ? '<span class="var-up">Sim.</span> Contas somam '+brl(mov.total)+' e os departamentos '+brl(saldo||0)+'.' : '<span class="var-down">Diferença de '+brl(round2((saldo||0)-mov.total))+'</span>: departamentos '+brl(saldo||0)+' × contas '+brl(mov.total)+' ('+mov.contas.map(c=>escapeHtml(c.nome)+' '+brl(c.saldo,0)).join(' · ')+'). Confira se os dois relatórios foram exportados no mesmo dia.')]);
+  Q.push(['O que merece atenção?', alertas.length? '<ul style="margin:4px 0 0 18px;padding:0;">'+alertas.map(a=>'<li>'+escapeHtml(a.title)+'</li>').join('')+'</ul>' : 'Nada digno de nota.']);
+  document.getElementById('inRespostas').innerHTML = Q.map(q=>'<div class="in-q in-go" data-go="'+(QGO[q[0]]||'')+'" title="Clique para ver o detalhe"><div class="in-q-t">'+q[0]+'</div><div class="in-q-r">'+q[1]+'</div></div>').join('');
+  document.querySelectorAll('#inRespostas .in-go').forEach(c=>c.addEventListener('click',()=>{ const g=c.getAttribute('data-go'); if(g) goTab(g); }));
+
+  /* ---- gráficos 12 meses ---- */
+  const ks = inKeys().filter(x=>x<=k).slice(-12);
+  destroyChart('inFluxo','chartInFluxo');
+  charts.inFluxo = new Chart(document.getElementById('chartInFluxo'), {
+    type:'bar',
+    data:{ labels: ks.map(monthLabel), datasets:[
+      { label:'Entradas', data: ks.map(x=>inEntrada(x)), backgroundColor: COLORS.green, datalabels:{display:false} },
+      { label:'Despesas', data: ks.map(x=>inDespesa(x)), backgroundColor: COLORS.orange, datalabels:{display:false} } ] },
+    options:{ responsive:true, plugins:{ legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.raw)}} } }
+  });
+  destroyChart('inDizOf','chartInDizOf');
+  charts.inDizOf = new Chart(document.getElementById('chartInDizOf'), {
+    type:'line',
+    data:{ labels: ks.map(monthLabel), datasets:[
+      { label:'Dízimos', data: ks.map(inDizimo), borderColor: COLORS.blue, backgroundColor: COLORS.blue, tension:.25, datalabels:{display:false} },
+      { label:'Ofertas', data: ks.map(inOferta), borderColor: COLORS.lightblue, backgroundColor: COLORS.lightblue, tension:.25, datalabels:{display:false} },
+      { label:'Saldo (caixa)', data: ks.map(inSaldo), borderColor: COLORS.navy, borderDash:[5,4], backgroundColor: COLORS.navy, tension:.25, datalabels:{display:false} } ] },
+    options:{ responsive:true, plugins:{ legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.raw)}} } }
+  });
+
+  /* ---- saldo por departamento ---- */
+  const rows = deps.map(d=>({ nome:d.nome, saldo:d.saldoFinal, oferta:d.ofertaDireta||0, desp:-(d.despesas||0) }));
+  const cols = [
+    { key:'nome', label:'Departamento', left:true, format:r=>escapeHtml(r.nome) },
+    { key:'saldo', label:'Saldo final', format:r=>'<span class="'+(r.saldo<0?'var-down':'')+'">'+num(r.saldo)+'</span>' },
+    { key:'oferta', label:'Oferta direta no mês', format:r=>num(r.oferta) },
+    { key:'desp', label:'Despesas no mês', format:r=>num(r.desp) }
+  ];
+  renderSortableTable('inDeptWrap', cols, rows, inDeptSort, '<tr style="font-weight:800;border-top:2px solid var(--navy);"><td style="text-align:left;">Total</td><td>'+num(sum(rows.map(r=>r.saldo)))+'</td><td>'+num(sum(rows.map(r=>r.oferta)))+'</td><td>'+num(sum(rows.map(r=>r.desp)))+'</td></tr>');
+
+  /* ---- conferência de caixa ---- */
+  const cx = document.getElementById('inCaixaReal');
+  if(mov){
+    cx.innerHTML = '<table><thead><tr><th style="text-align:left;">Conta (Movimento Financeiro)</th><th>Saldo final em '+L(k)+'</th></tr></thead><tbody>'
+      + mov.contas.map(c=>'<tr><td style="text-align:left;">'+escapeHtml(c.nome)+'</td><td>'+num(c.saldo)+'</td></tr>').join('')
+      + '</tbody><tfoot><tr style="font-weight:800;border-top:2px solid var(--navy);"><td style="text-align:left;">Total das contas</td><td>'+num(mov.total)+'</td></tr>'
+      + '<tr><td style="text-align:left;">Saldo dos departamentos</td><td>'+num(saldo||0)+'</td></tr></tfoot></table>';
+  } else cx.innerHTML = '<p class="muted">Sem Movimento Financeiro neste mês. Envie o relatório na aba Importar.</p>';
+}
+let inDeptSort = { key:'saldo', dir:'asc', onChange:()=>renderInicio() };
+
+(function wireInicio(){
+  document.getElementById('inMesSelect').addEventListener('change', renderInicio);
+})();
+function renderInicioAll(){ renderInicioSelect(); renderInicio(); }
+
+// Barra "← Início" no topo de todas as outras abas: cada detalhe sempre leva de volta à visão geral.
+(function wireVoltarInicio(){
+  document.querySelectorAll('.tab-panel').forEach(p=>{
+    if(p.id==='tab-inicio') return;
+    const bar = document.createElement('div');
+    bar.className = 'in-back';
+    bar.innerHTML = '<a href="#" role="button">← Voltar ao Início</a>';
+    bar.querySelector('a').addEventListener('click', e=>{ e.preventDefault(); goTab('tab-inicio'); });
+    p.insertBefore(bar, p.firstChild);
+  });
 })();
 
 /* ===================== Início ===================== */

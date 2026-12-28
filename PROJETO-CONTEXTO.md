@@ -466,3 +466,8 @@ quando o usuário clica em **Enviar**.
 - **Adiantamentos** (histórico): novo tipo `adiantamento`, gravado em `app_settings.adiantamentos` (coluna jsonb nova). O arquivo novo substitui o histórico inteiro; "em aberto" = item cuja soma != 0.
 - **Saldos por Departamento** é por mês: se o arquivo parecer o período acumulado (despesas > 2,5x o maior mês carregado) o Importar barra com aviso.
 - Pendente: página inicial (layout a escolher) e telas para exibir Movimento/Adiantamentos.
+
+## 28/12/2026 — Página Início e caixas do Importar
+- **Início** (primeira aba): mostra o último mês carregado (seletor de mês; "mês em andamento" se for o mês corrente). Faixa: Caixa (saldo dos departamentos), Dízimos, Ofertas, Entradas (ofertas que ficam), Despesas, Resultado, cada uma com variação vs mês anterior e mesmo mês do ano anterior. Nomes reais: Dízimos (repasse), Ofertas, Entradas, Despesas; Subvenções ficam fora das contas.
+- "Respostas prontas": 11 perguntas que alguém pode fazer (caixa, dízimo/oferta, gastos, azul/vermelho, reserva, maior departamento, dizimistas, subvenção, adiantamento, caixa x banco, atenção), todas clicáveis e levando à aba de detalhe. Todas as outras abas têm "← Voltar ao Início".
+- **Importar**: uma caixa por modelo de relatório (solta na caixa errada = recusa com aviso), com o que já está carregado em cada uma.
