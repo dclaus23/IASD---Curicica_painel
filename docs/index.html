@@ -161,6 +161,7 @@
   .in-back{margin:2px 0 -14px;} .in-back a{font-size:13px;font-weight:700;color:var(--blue);text-decoration:none;} .in-back a:hover{text-decoration:underline;}
   .in-strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;} .in-st{background:#fff;border:1px solid var(--border);border-radius:999px;padding:4px 14px;font-size:13px;}
   .in-back{margin:2px 0 -14px;}
+  .in-ready{background:#EAF4FA;border-left:4px solid var(--blue);border-radius:8px;padding:10px 14px;margin-top:10px;font-size:13.5px;line-height:1.5;} .in-ready:empty{display:none;}
 </style>
 </head>
 <body>
@@ -3680,7 +3681,8 @@ function inEntrada(k){ return state[k].entrada!=null ? state[k].entrada : null; 
 function inDespesa(k){ const s = state[k]; if(s.saida!=null && s.saida>0) return s.saida; const d = s.departments||[]; const v = -sum(d.map(x=>Math.min(0,x.despesas||0))); if(v>0) return round2(v); return (s.saida!=null && !inIsAndamento(k)) ? s.saida : null; }
 function inSubvencao(k){ try{ return round2(sum(anNaturezaRows([k]).filter(r=>r.natKey==='subvencao').map(r=>r.bruto))); }catch(e){ return 0; } }
 function inAnoAte(k, fn){ const ano = k.slice(0,4); const ks = inKeys().filter(x=>x.slice(0,4)===ano && x<=k); const vals = ks.map(fn).filter(v=>v!=null); return { total: round2(sum(vals)), n: vals.length }; }
-function inMediaDesp(k){ const ks = inKeys().filter(x=>x<k && !inIsAndamento(x)).slice(-12); const v = ks.map(inDespesa).filter(x=>x>0); return v.length ? round2(sum(v)/v.length) : null; }
+// Mês típico = MEDIANA das despesas dos últimos 12 meses fechados (uma despesa extraordinária, como nov/25, distorceria a média).
+function inMediaDesp(k){ const ks = inKeys().filter(x=>x<k && !inIsAndamento(x)).slice(-12); const v = ks.map(inDespesa).filter(x=>x>0).sort((a,b)=>a-b); if(!v.length) return null; const m=Math.floor(v.length/2); return round2(v.length%2? v[m] : (v[m-1]+v[m])/2); }
 function inPrev(k){ const ks = inKeys(); const i = ks.indexOf(k); return i>0 ? ks[i-1] : null; }
 function inAnoAnterior(k){ const kk = (parseInt(k.slice(0,4),10)-1)+k.slice(4); return state[kk] ? kk : null; }
 
@@ -3784,9 +3786,9 @@ function renderInicio(){
   Q.push(['Quanto temos em caixa?', saldo==null?'Sem saldo dos departamentos neste mês.' :
     '<b>'+brl(saldo)+'</b> somando o saldo final de todos os departamentos em '+L(k)+'.'+(neg.length?' <span class="var-down">'+neg.length+' departamento(s) no negativo: '+neg.slice(0,3).map(d=>escapeHtml(d.nome)+' '+brl(d.saldoFinal,0)).join(', ')+(neg.length>3?'…':'')+'.</span>':' Nenhum departamento no negativo.')]);
   Q.push(['Quanto entrou de dízimo e de oferta?', '<b>Dízimos '+brl(diz||0)+'</b> e <b>Ofertas '+brl(of||0)+'</b> em '+L(k)+'. Em '+ano+' até aqui: Dízimos '+brl(ytdD.total)+' e Ofertas '+brl(ytdO.total)+'. Das ofertas, <b>'+brl(ent||0)+'</b> ficam na igreja (Entradas); o dízimo é repassado.']);
-  Q.push(['Quanto gastamos?', '<b>'+brl(desp||0)+'</b> de Despesas em '+L(k)+(media?' (média dos últimos 12 meses fechados: '+brl(media)+')':'')+'. Em '+ano+': '+brl(ytdS.total)+'.'+(catMax?' Maior gasto do mês: '+escapeHtml(catMax.nome)+' ('+brl(catMax.valor)+').':'')]);
+  Q.push(['Quanto gastamos?', '<b>'+brl(desp||0)+'</b> de Despesas em '+L(k)+(media?' (mês típico — mediana dos últimos 12 meses fechados: '+brl(media)+')':'')+'. Em '+ano+': '+brl(ytdS.total)+'.'+(catMax?' Maior gasto do mês: '+escapeHtml(catMax.nome)+' ('+brl(catMax.valor)+').':'')]);
   Q.push(['Estamos no azul ou no vermelho?', 'No mês: <b class="'+((res||0)<0?'var-down':'var-up')+'">'+brl(res||0)+'</b> (Entradas '+brl(ent||0)+' − Despesas '+brl(desp||0)+'). Em '+ano+': <b class="'+(ytdRes<0?'var-down':'var-up')+'">'+brl(ytdRes)+'</b>; '+vermelho+' de '+fechados+' meses fechados com despesa maior que as entradas.']);
-  Q.push(['Quanto tempo o caixa aguenta?', reserva==null?'Sem base para calcular.' : '<b>'+reserva.toFixed(1).replace('.',',')+' mês(es)</b> de despesas médias ('+brl(media)+'/mês) com o caixa atual'+(reserva<1?' — <span class="var-down">menos de um mês de folga</span>':'')+'.']);
+  Q.push(['Quanto tempo o caixa aguenta?', reserva==null?'Sem base para calcular.' : '<b>'+reserva.toFixed(1).replace('.',',')+' mês(es)</b> de despesas de um mês típico ('+brl(media)+'/mês) com o caixa atual'+(reserva<1?' — <span class="var-down">menos de um mês de folga</span>':'')+'.']);
   Q.push(['Qual departamento mais gasta?', deptMax&&deptMax.despesas? '<b>'+escapeHtml(deptMax.nome)+'</b> em '+L(k)+' ('+brl(-deptMax.despesas)+').' : 'Sem despesas por departamento neste mês.']);
   Q.push(['Quantos dizimistas e ofertantes?', nDiz==null?'Sem dados de Fidelidade neste mês.' : '<b>'+nDiz+' dizimistas</b> (média '+brl((s.doadores||{}).mediaDizimo||0)+') e <b>'+nOf+' ofertantes</b> (média '+brl((s.doadores||{}).mediaOferta||0)+') em '+L(k)+'.']);
   Q.push(['Recebemos subvenção?', (sub||ytdSub.total)? ('Em '+L(k)+': <b>'+brl(sub)+'</b>; em '+ano+': '+brl(ytdSub.total)+'. <span class="muted">Subvenção não é entrada: fica fora de Ofertas, Entradas e Resultado.</span>') : 'Nenhuma subvenção em '+ano+'.']);
@@ -3856,11 +3858,45 @@ function renderTabStrips(){
   k = mk('deptMonthSelect');
   set('stripDept', k ? inStrip([['Caixa em '+monthLabel(k), brl(inSaldo(k)||0)],['Departamentos no negativo', String((state[k].departments||[]).filter(d=>d.saldoFinal<-0.005).length)],['Oferta direta', brl(sum((state[k].departments||[]).map(d=>d.ofertaDireta)))]]) : '');
   k = mk('despesasLancMonthSelect');
-  set('stripDesp', k ? inStrip([['Despesas '+monthLabel(k), brl(inDespesa(k)||0)],['Média 12 meses', brl(inMediaDesp(k)||0)],['Lançamentos', String((state[k].despesasLancamentos||[]).length)]]) : '');
+  set('stripDesp', k ? inStrip([['Despesas '+monthLabel(k), brl(inDespesa(k)||0)],['Mês típico (mediana 12m)', brl(inMediaDesp(k)||0)],['Lançamentos', String((state[k].despesasLancamentos||[]).length)]]) : '');
   k = mk('doadoresMonthSelect');
   set('stripDoad', k ? inStrip([['Dízimos '+monthLabel(k), brl(inDizimo(k)||0)],['Ofertas', brl(inOferta(k)||0)],['Dizimistas', String(((state[k].doadores||{}).dizimistasList||[]).length)],['Ofertantes', String(((state[k].doadores||{}).ofertantesList||[]).length)]]) : '');
 }
-['finMonthSelect','deptMonthSelect','despesasLancMonthSelect','doadoresMonthSelect'].forEach(id=>document.getElementById(id).addEventListener('change', renderTabStrips));
+
+/* Resposta pronta no topo de cada aba: a frase que responde "e aí, como estamos?" para o mês escolhido ali. */
+function renderTabReady(){
+  const set = (id, html)=>{ const el = document.getElementById(id); if(el) el.innerHTML = html ? '<b>Resposta pronta:</b> '+html : ''; };
+  const mk = id=>{ const e=document.getElementById(id); return e && e.value && state[e.value] ? e.value : null; };
+  const cor = v=>'<b class="'+(v<0?'var-down':'var-up')+'">'+brl(v)+'</b>';
+  let k = mk('finMonthSelect');
+  if(k){
+    const e=inEntrada(k)||0, d=inDespesa(k)||0, r=round2(e-d), y=inAnoAte(k,inEntrada), yd=inAnoAte(k,inDespesa);
+    set('readyFin', 'em '+monthLabel(k)+' ficaram <b>'+brl(e)+'</b> de Entradas (ofertas que ficam) e saíram <b>'+brl(d)+'</b> de Despesas: resultado '+cor(r)+'. Em '+k.slice(0,4)+' até aqui o resultado é '+cor(round2(y.total-yd.total))+'. O Dízimo ('+brl(inDizimo(k)||0)+') é repasse e não entra nessa conta.');
+  } else set('readyFin','');
+  k = mk('deptMonthSelect');
+  if(k){
+    const ds=(state[k].departments||[]), neg=ds.filter(x=>x.saldoFinal<-0.005).sort((a,b)=>a.saldoFinal-b.saldoFinal), top=ds.slice().sort((a,b)=>b.saldoFinal-a.saldoFinal)[0], gasta=ds.slice().sort((a,b)=>(a.despesas||0)-(b.despesas||0))[0];
+    set('readyDept', 'o caixa soma '+cor(inSaldo(k)||0)+'. '+(neg.length? '<span class="var-down">'+neg.length+' departamento(s) no negativo ('+neg.slice(0,3).map(x=>escapeHtml(x.nome)+' '+brl(x.saldoFinal,0)).join(', ')+')</span>. ':'Nenhum departamento no negativo. ')+(top?'Maior saldo: '+escapeHtml(top.nome)+' ('+brl(top.saldoFinal,0)+'). ':'')+(gasta&&gasta.despesas?'Quem mais gastou no mês: '+escapeHtml(gasta.nome)+' ('+brl(-gasta.despesas,0)+').':''));
+  } else set('readyDept','');
+  k = mk('despesasLancMonthSelect');
+  if(k){
+    const cats=(state[k].despesasCategorias||[]).slice().sort((a,b)=>b.valor-a.valor), tot=sum(cats.map(c=>c.valor)), top3=cats.slice(0,3), med=inMediaDesp(k), d=inDespesa(k)||0;
+    set('readyDesp', 'foram <b>'+brl(d)+'</b> em '+(state[k].despesasLancamentos||[]).length+' lançamentos'+(med?' ('+(d>med?'<span class="var-down">acima</span>':'<span class="var-up">abaixo</span>')+' do mês típico (mediana de 12 meses), '+brl(med)+')':'')+'. '+(top3.length?'As 3 maiores categorias — '+top3.map(c=>escapeHtml(c.nome)+' '+brl(c.valor,0)).join(', ')+' — somam '+pctAbs(tot?sum(top3.map(c=>c.valor))/tot*100:0)+' do mês.':''));
+  } else set('readyDesp','');
+  k = mk('doadoresMonthSelect');
+  if(k){
+    const D=state[k].doadores||{}, dl=(D.dizimistasList||[]).slice().sort((a,b)=>b.valor-a.valor), tot=sum(dl.map(x=>x.valor)), t10=sum(dl.slice(0,10).map(x=>x.valor));
+    set('readyDoad', '<b>'+dl.length+' dizimistas</b> deram '+brl(D.totalDizimo||tot)+' (média '+brl(D.mediaDizimo||0)+') e <b>'+((D.ofertantesList||[]).length)+' ofertantes</b> deram '+brl(D.totalOferta||0)+'. Os 10 maiores dizimistas concentram '+pctAbs(tot?t10/tot*100:0)+' do dízimo do mês.');
+  } else set('readyDoad','');
+  const de=document.getElementById('pcDeSelect'), ate=document.getElementById('pcAteSelect');
+  if(de && ate && de.value && ate.value){
+    const ks=inKeys().filter(x=>x>=de.value && x<=ate.value), e=sum(ks.map(x=>inEntrada(x)||0)), d=sum(ks.map(x=>inDespesa(x)||0)), z=sum(ks.map(x=>inDizimo(x)||0)), o=sum(ks.map(x=>inOferta(x)||0));
+    set('readyPc', 'de '+monthLabel(de.value)+' a '+monthLabel(ate.value)+' ('+ks.length+' meses): Dízimos <b>'+brl(z)+'</b>, Ofertas <b>'+brl(o)+'</b>, Entradas <b>'+brl(e)+'</b>, Despesas <b>'+brl(d)+'</b> — resultado '+cor(round2(e-d))+'.');
+  } else set('readyPc','');
+}
+const _renderTabStrips = renderTabStrips;
+renderTabStrips = function(){ _renderTabStrips(); renderTabReady(); };
+['finMonthSelect','deptMonthSelect','despesasLancMonthSelect','doadoresMonthSelect','pcDeSelect','pcAteSelect'].forEach(id=>document.getElementById(id).addEventListener('change', renderTabStrips));
 
 // Barra "← Início" no topo de todas as outras abas: cada detalhe sempre leva de volta à visão geral.
 (function wireVoltarInicio(){
@@ -3868,8 +3904,8 @@ function renderTabStrips(){
     if(p.id==='tab-inicio') return;
     const bar = document.createElement('div');
     bar.className = 'in-back';
-    const sid = {'tab-financeiro':'stripFin','tab-departamentos':'stripDept','tab-despesas':'stripDesp','tab-doadores':'stripDoad'}[p.id];
-    bar.innerHTML = '<a href="#" role="button">← Voltar ao Início</a>' + (sid ? '<div class="in-strip" id="'+sid+'"></div>' : '');
+    const sid = {'tab-financeiro':'Fin','tab-departamentos':'Dept','tab-despesas':'Desp','tab-doadores':'Doad','tab-prestacao':'Pc'}[p.id];
+    bar.innerHTML = '<a href="#" role="button">← Voltar ao Início</a>' + (sid ? '<div class="in-strip" id="strip'+sid+'"></div><div class="in-ready" id="ready'+sid+'"></div>' : '');
     bar.querySelector('a').addEventListener('click', e=>{ e.preventDefault(); goTab('tab-inicio'); });
     p.insertBefore(bar, p.firstChild);
   });
